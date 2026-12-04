@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CipherPulse — End-to-End Encrypted Anonymous Feedback</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    }
+  </script>
+  <style>
+    /* Theme CSS Custom Properties */
+    :root, [data-theme="midnight"] {
+      --bg-primary: #070b14;
+      --bg-secondary: #0e1626;
+      --bg-card: #131d31;
+      --bg-input: #0a101d;
+      --bg-subtle: rgba(255, 255, 255, 0.04);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --border-color: rgba(148, 163, 184, 0.16);
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --accent-contrast: #04101c;
+      --success: #34d399;
+      --danger: #fb7185;
+      --warning: #fbbf24;
+    }
+
+    [data-theme="warm"] {
+      --bg-primary: #f7f3eb;
+      --bg-secondary: #efe9dc;
+      --bg-card: #fffdf9;
+      --bg-input: #f5f0e6;
+      --bg-subtle: rgba(28, 25, 23, 0.04);
+      --text-primary: #1c1917;
+      --text-secondary: #57534e;
+      --text-muted: #78716c;
+      --border-color: rgba(28, 25, 23, 0.14);
+      --accent: #b45309;
+      --accent-hover: #92400e;
+      --accent-soft: rgba(180, 83, 9, 0.12);
+      --accent-contrast: #fffdf9;
+      --success: #047857;
+      --danger: #be123c;
+      --warning: #b45309;
+    }
+
+    [data-theme="emerald"] {
+      --bg-primary: #06120e;
+      --bg-secondary: #0b1f18;
+      --bg-card: #102a21;
+      --bg-input: #071611;
+      --bg-subtle: rgba(52, 211, 153, 0.05);
+      --text-primary: #ecfdf5;
+      --text-secondary: #a7f3d0;
+      --text-muted: #6ee7b7;
+      --border-color: rgba(52, 211, 153, 0.18);
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-soft: rgba(16, 185, 129, 0.16);
+      --accent-contrast: #03130d;
+      --success: #34d399;
+      --danger: #fb7185;
+      --warning: #fcd34d;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .surface-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 1rem;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .surface-secondary {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 0.875rem;
+    }
+
+    .field-input {
+      background-color: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 0.75rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .field-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .field-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .btn-accent {
+      background-color: var(--accent);
+      color: var(--accent-contrast);
+      border-radius: 0.75rem;
+      font-weight: 600;
+      transition: background-color 0.2s ease, transform 0.1s ease;
+    }
+
+    .btn-accent:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-accent:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    .btn-accent:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 0.75rem;
+      font-weight: 500;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--accent);
+    }
+
+    .text-muted-custom {
+      color: var(--text-secondary);
+    }
+
+    .text-dim-custom {
+      color: var(--text-muted);
+    }
+
+    .accent-badge {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--border-color);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-secondary);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 border-b backdrop-blur-md" style="background-color: color-mix(in srgb, var(--bg-primary) 86%, transparent); border-color: var(--border-color);">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center accent-badge">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-base sm:text-lg tracking-tight">CipherPulse</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full accent-badge">E2EE • Zero-Knowledge</span>
+          </div>
+          <p class="text-xs text-dim-custom hidden sm:block">Client-side PBKDF2 + RSA-OAEP + AES-GCM Anonymous Feedback</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Theme Switcher, Inspector, File Export, Auth Status -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Theme Selector -->
+        <div class="flex items-center gap-1 p-1 rounded-xl" style="background-color: var(--bg-secondary); border: 1px solid var(--border-color);" title="Switch Theme">
+          <button type="button" data-theme-btn="midnight" class="theme-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition">Midnight</button>
+          <button type="button" data-theme-btn="warm" class="theme-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition">Warm Paper</button>
+          <button type="button" data-theme-btn="emerald" class="theme-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition">Emerald</button>
+        </div>
+
+        <!-- Crypto Inspector Toggle -->
+        <button type="button" id="toggleInspectorBtn" class="btn-ghost px-3 py-2 text-xs flex items-center gap-1.5">
+          <svg class="w-4 h-4" style="color: var(--accent);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+          </svg>
+          <span>Inspector</span>
+        </button>
+
+        <!-- Copy / Download index.html Helper -->
+        <button type="button" id="copyHtmlBtn" class="btn-ghost px-3 py-2 text-xs hidden md:inline-flex items-center gap-1.5" title="Copy complete index.html source code">
+          <span>Copy HTML</span>
+        </button>
+        <button type="button" id="downloadHtmlBtn" class="btn-ghost px-3 py-2 text-xs hidden sm:inline-flex items-center gap-1.5" title="Download standalone index.html">
+          <span>Download .html</span>
+        </button>
+
+        <!-- Session Pill / Logout -->
+        <div id="sessionControls" class="flex items-center gap-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast / Status Banner -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Main Workspace Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+    <!-- Primary Mode Switcher Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div class="flex flex-wrap gap-2 p-1.5 rounded-2xl" style="background-color: var(--bg-secondary); border: 1px solid var(--border-color);">
+        <button type="button" id="tabSubmit" class="mode-tab px-4 py-2 rounded-xl text-sm font-semibold transition">
+          Submit Anonymous Feedback
+        </button>
+        <button type="button" id="tabInbox" class="mode-tab px-4 py-2 rounded-xl text-sm font-semibold transition">
+          Creator Inbox & Forms
+        </button>
+        <button type="button" id="tabAccount" class="mode-tab px-4 py-2 rounded-xl text-sm font-semibold transition">
+          Account & Recovery
+        </button>
+      </div>
+
+      <!-- Quick Deep-Link Banner if opened with #form=... -->
+      <div id="sharedLinkNotice" class="hidden text-xs px-3.5 py-2 rounded-xl accent-badge flex items-center gap-2">
+        <span>Shared form link detected</span>
+        <button type="button" id="clearHashBtn" class="underline font-semibold">Reset</button>
+      </div>
+    </div>
+
+    <!-- Layout Grid: Main Column + Optional Crypto Inspector Drawer -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div id="mainContentCol" class="lg:col-span-12 space-y-6">
+
+        <!-- =========================================================
+             VIEW 1: ANONYMOUS FEEDBACK SUBMISSION
+             ========================================================= -->
+        <section id="viewSubmit" class="space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left Form Card -->
+            <div class="lg:col-span-7 surface-card p-6 space-y-5">
+              <div class="flex flex-wrap items-start justify-between gap-2 border-b pb-4" style="border-color: var(--border-color);">
+                <div>
+                  <span class="text-xs font-mono uppercase tracking-wider px-2.5 py-1 rounded-full accent-badge">Step 1 • Client-Side Encryption</span>
+                  <h1 class="text-xl sm:text-2xl font-bold mt-2">Send Encrypted Anonymous Feedback</h1>
+                  <p class="text-sm text-muted-custom mt-1">
+                    Encrypted in your browser with a random 256-bit AES-GCM key wrapped by the recipient's 2048-bit RSA public key.
+                  </p>
+                </div>
+              </div>
+
+              <form id="feedbackForm" class="space-y-4">
+                <div>
+                  <label for="targetFormSelect" class="block text-sm font-medium mb-1.5">Select Target Feedback Form</label>
+                  <select id="targetFormSelect" class="field-input w-full px-3.5 py-2.5 text-sm"></select>
+                  <p id="selectedFormMeta" class="text-xs text-dim-custom mt-1.5 font-mono"></p>
+                </div>
+
+                <div>
+                  <label for="manualFormIdInput" class="block text-sm font-medium mb-1.5">Or Paste Form ID / Share Token</label>
+                  <div class="flex gap-2">
+                    <input type="text" id="manualFormIdInput" placeholder="e.g., frm_9x8k2m" class="field-input flex-1 px-3.5 py-2 text-sm font-mono" />
+                    <button type="button" id="loadManualFormBtn" class="btn-ghost px-3.5 py-2 text-xs">Load Form</button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label for="feedbackCategory" class="block text-sm font-medium mb-1.5">Category / Topic</label>
+                    <select id="feedbackCategory" class="field-input w-full px-3.5 py-2.5 text-sm">
+                      <option value="Course / Teaching">Course / Teaching</option>
+                      <option value="Lab / Project Workflow">Lab / Project Workflow</option>
+                      <option value="Team & Culture">Team & Culture</option>
+                      <option value="Suggestion / Idea">Suggestion / Idea</option>
+                      <option value="Concern / Issue">Concern / Issue</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="feedbackRating" class="block text-sm font-medium mb-1.5">Rating (1–5)</label>
+                    <select id="feedbackRating" class="field-input w-full px-3.5 py-2.5 text-sm">
+                      <option value="5">5 — Exceptional</option>
+                      <option value="4">4 — Good</option>
+                      <option value="3">3 — Average</option>
+                      <option value="2">2 — Needs Improvement</option>
+                      <option value="1">1 — Critical</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="feedbackMessage" class="block text-sm font-medium mb-1.5">Anonymous Feedback Message</label>
+                  <textarea id="feedbackMessage" rows="5" required placeholder="Write honest, constructive feedback. Nothing identifying is attached unless you type it yourself..." class="field-input w-full px-3.5 py-2.5 text-sm"></textarea>
+                </div>
+
+                <!-- Privacy & Anti-Spam Options -->
+                <div class="surface-secondary p-4 space-y-3">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-dim-custom">Zero-Knowledge Privacy Controls</div>
+                  <label class="flex items-start gap-2.5 text-sm cursor-pointer">
+                    <input type="checkbox" id="optTimestampFuzz" checked class="mt-1 rounded" />
+                    <span>
+                      <strong class="font-medium">Timestamp Fuzzing</strong>
+                      <span class="block text-xs text-muted-custom">Rounds stored timestamp to the nearest hour to reduce timing correlation.</span>
+                    </span>
+                  </label>
+                  <label class="flex items-start gap-2.5 text-sm cursor-pointer">
+                    <input type="checkbox" id="optProofOfWork" checked class="mt-1 rounded" />
+                    <span>
+                      <strong class="font-medium">Client-Side Proof-of-Work (Hashcash)</strong>
+                      <span class="block text-xs text-muted-custom">Computes a lightweight SHA-256 nonce in your browser before sealing the payload.</span>
+                    </span>
+                  </label>
+                </div>
+
+                <div id="powStatusBox" class="hidden text-xs font-mono p-3 rounded-xl accent-badge"></div>
+
+                <button type="submit" id="submitFeedbackBtn" class="btn-accent w-full py-3 px-4 text-sm flex items-center justify-center gap-2">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                  <span>Encrypt & Send Anonymously</span>
+                </button>
+              </form>
+            </div>
+
+            <!-- Right Receipt & Live Cipher Preview Card -->
+            <div class="lg:col-span-5 space-y-6">
+              <div class="surface-card p-6 space-y-4">
+                <h2 class="text-base font-bold flex items-center gap-2">
+                  <span>Latest Encrypted Payload Receipt</span>
+                </h2>
+                <p class="text-xs text-muted-custom">
+                  This exact ciphertext structure is what gets persisted—without your private key or plaintext, it is indistinguishable from random noise.
+                </p>
+                <div id="lastSubmissionReceipt" class="surface-secondary p-4 text-xs font-mono space-y-2 break-all">
+                  <span class="text-dim-custom">No feedback encrypted in this session yet. Submit a message on the left to inspect its AES-GCM ciphertext, IV, and RSA-wrapped key.</span>
+                </div>
+              </div>
+
+              <div class="surface-card p-6 space-y-3">
+                <h3 class="text-sm font-bold">How Hybrid E2EE Protects You</h3>
+                <ul class="text-xs text-muted-custom space-y-2 list-disc pl-4">
+                  <li><strong>Per-Submission AES-GCM Key:</strong> Every single response uses a fresh 256-bit symmetric key and a unique 96-bit IV.</li>
+                  <li><strong>RSA-OAEP Key Wrapping:</strong> The symmetric key is encrypted using the form creator's 2048-bit RSA public key.</li>
+                  <li><strong>No Accounts Required to Send:</strong> Responders never log in, share emails, or expose credentials.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             VIEW 2: CREATOR INBOX & FEEDBACK FORMS
+             ========================================================= -->
+        <section id="viewInbox" class="hidden space-y-6">
+          <div id="inboxAuthGate" class="surface-card p-8 text-center space-y-4">
+            <h2 class="text-xl font-bold">Creator Sign-In Required to Decrypt Inbox</h2>
+            <p class="text-sm text-muted-custom max-w-lg mx-auto">
+              Your encrypted feedback blobs are stored locally, but only your unlocked <strong>RSA-OAEP Private Key</strong> can unwrap the AES keys and decrypt submissions.
+            </p>
+            <div class="flex flex-wrap justify-center gap-3 pt-2">
+              <button type="button" id="gateGoAccountBtn" class="btn-accent px-5 py-2.5 text-sm">Login or Create Account</button>
+              <button type="button" id="gateGoSubmitBtn" class="btn-ghost px-5 py-2.5 text-sm">Submit Anonymous Feedback</button>
+            </div>
+          </div>
+
+          <div id="inboxDashboard" class="hidden space-y-6">
+            <!-- Create New Feedback Form Bar -->
+            <div class="surface-card p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 class="text-lg font-bold">Create a New Anonymous Feedback Form</h2>
+                  <p class="text-xs text-muted-custom">Forms inherit your account's 2048-bit RSA Public Key so responses are encrypted directly for your inbox.</p>
+                </div>
+                <span class="text-xs font-mono px-2.5 py-1 rounded-full accent-badge" id="activeUserKeyFingerprint">Key: ...</span>
+              </div>
+
+              <form id="createFormForm" class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <div class="md:col-span-5">
+                  <input type="text" id="newFormTitle" required placeholder="Form Title (e.g., CS402 Lab & Lecture Feedback)" class="field-input w-full px-3.5 py-2.5 text-sm" />
+                </div>
+                <div class="md:col-span-5">
+                  <input type="text" id="newFormDesc" placeholder="Short prompt or instructions for respondents" class="field-input w-full px-3.5 py-2.5 text-sm" />
+                </div>
+                <div class="md:col-span-2">
+                  <button type="submit" class="btn-accent w-full py-2.5 px-4 text-sm">Create Form</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Two-Column: Your Forms + Decrypted Inbox -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <!-- Forms List -->
+              <div class="lg:col-span-5 surface-card p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-bold text-base">Your Feedback Forms</h3>
+                  <span id="formCountBadge" class="text-xs font-mono px-2 py-0.5 rounded-full accent-badge">0</span>
+                </div>
+                <div id="userFormsList" class="space-y-3"></div>
+              </div>
+
+              <!-- Encrypted & Decrypted Inbox -->
+              <div class="lg:col-span-7 surface-card p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3" style="border-color: var(--border-color);">
+                  <div>
+                    <h3 class="font-bold text-base">Decrypted Inbox</h3>
+                    <p id="inboxFilterSubtitle" class="text-xs text-muted-custom">Showing submissions for all your forms</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <select id="inboxFormFilter" class="field-input px-3 py-1.5 text-xs"></select>
+                    <button type="button" id="refreshInboxBtn" class="btn-ghost px-3 py-1.5 text-xs">Decrypt All</button>
+                  </div>
+                </div>
+
+                <div id="inboxItemsList" class="space-y-4"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             VIEW 3: ACCOUNT, AUTHENTICATION & FORGOT PASSWORD
+             ========================================================= -->
+        <section id="viewAccount" class="hidden space-y-6">
+          <!-- Logged-in Profile Card -->
+          <div id="accountProfileCard" class="hidden surface-card p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b pb-4" style="border-color: var(--border-color);">
+              <div>
+                <span class="text-xs font-mono uppercase px-2.5 py-0.5 rounded-full accent-badge">Unlocked Session</span>
+                <h2 class="text-xl font-bold mt-1" id="profileUsernameDisplay"></h2>
+                <p class="text-xs text-muted-custom font-mono mt-0.5" id="profilePublicFingerprint"></p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="exportKeyBackupBtn" class="btn-ghost px-3.5 py-2 text-xs">Export Encrypted Key Backup (.json)</button>
+                <button type="button" id="logoutBtn" class="px-4 py-2 rounded-xl text-xs font-semibold" style="background-color: rgba(251, 113, 133, 0.15); color: var(--danger); border: 1px solid rgba(251, 113, 133, 0.35);">
+                  Logout & Lock Keys
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div class="surface-secondary p-4 space-y-1">
+                <div class="font-semibold text-dim-custom uppercase">Key Derivation</div>
+                <div class="font-mono">PBKDF2-HMAC-SHA256 (100k iter)</div>
+                <div class="text-muted-custom">Encrypts RSA-2048 private key at rest</div>
+              </div>
+              <div class="surface-secondary p-4 space-y-1">
+                <div class="font-semibold text-dim-custom uppercase">Asymmetric Key</div>
+                <div class="font-mono">RSA-OAEP 2048-bit (SHA-256)</div>
+                <div class="text-muted-custom">Wraps per-message AES-GCM keys</div>
+              </div>
+              <div class="surface-secondary p-4 space-y-1">
+                <div class="font-semibold text-dim-custom uppercase">Session Security</div>
+                <div class="font-mono">Memory-Only Unwrapped Key</div>
+                <div class="text-muted-custom">Wiped immediately on Logout</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Auth Tabs: Create Account / Login / Forgot Password -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 surface-card p-6 space-y-5">
+              <div class="flex flex-wrap gap-2 p-1 rounded-xl" style="background-color: var(--bg-secondary); border: 1px solid var(--border-color);">
+                <button type="button" data-auth-tab="signup" class="auth-subtab flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition">Create Account</button>
+                <button type="button" data-auth-tab="login" class="auth-subtab flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition">Login</button>
+                <button type="button" data-auth-tab="forgot" class="auth-subtab flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition">Forgot Password</button>
+              </div>
+
+              <!-- 1. CREATE ACCOUNT -->
+              <form id="signupForm" class="auth-panel space-y-4">
+                <div>
+                  <h3 class="text-lg font-bold">Create Zero-Knowledge Account</h3>
+                  <p class="text-xs text-muted-custom mt-0.5">
+                    Generates a 2048-bit RSA key pair in your browser, encrypts the private key with PBKDF2, and issues a 24-character Recovery Key.
+                  </p>
+                </div>
+                <div>
+                  <label for="signupUsername" class="block text-sm font-medium mb-1">Username / Handle</label>
+                  <input type="text" id="signupUsername" required minlength="3" placeholder="e.g., prof_aria or student_lead" class="field-input w-full px-3.5 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label for="signupPassword" class="block text-sm font-medium mb-1">Master Password (min 8 chars)</label>
+                  <input type="password" id="signupPassword" required minlength="8" placeholder="Strong passphrase" class="field-input w-full px-3.5 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label for="signupPasswordConfirm" class="block text-sm font-medium mb-1">Confirm Master Password</label>
+                  <input type="password" id="signupPasswordConfirm" required minlength="8" placeholder="Re-enter passphrase" class="field-input w-full px-3.5 py-2.5 text-sm" />
+                </div>
+                <button type="submit" id="signupSubmitBtn" class="btn-accent w-full py-2.5 px-4 text-sm">
+                  Generate Keys & Create Account
+                </button>
+              </form>
+
+              <!-- 2. LOGIN -->
+              <form id="loginForm" class="auth-panel hidden space-y-4">
+                <div>
+                  <h3 class="text-lg font-bold">Login & Unlock Private Key</h3>
+                  <p class="text-xs text-muted-custom mt-0.5">
+                    Verifies your auth hash and derives your PBKDF2 key locally to decrypt your RSA private key into active memory.
+                  </p>
+                </div>
+                <div>
+                  <label for="loginUsername" class="block text-sm font-medium mb-1">Username</label>
+                  <input type="text" id="loginUsername" required placeholder="Enter username" class="field-input w-full px-3.5 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label for="loginPassword" class="block text-sm font-medium mb-1">Master Password</label>
+                  <input type="password" id="loginPassword" required placeholder="Enter master password" class="field-input w-full px-3.5 py-2.5 text-sm" />
+                </div>
+                <div class="flex justify-end">
+                  <button type="button" id="jumpForgotBtn" class="text-xs underline" style="color: var(--accent);">Forgot password? Use Recovery Key</button>
+                </div>
+                <button type="submit" id="loginSubmitBtn" class="btn-accent w-full py-2.5 px-4 text-sm">
+                  Unlock & Login
+                </button>
+              </form>
+
+              <!-- 3. FORGOT PASSWORD (RECOVERY KEY FLOW) -->
+              <form id="forgotForm" class="auth-panel hidden space-y-4">
+                <div>
+                  <h3 class="text-lg font-bold">Recover Access & Reset Password</h3>
+                  <p class="text-xs text-muted-custom mt-0.5">
+                    Because we never store plaintext passwords or unencrypted private keys, your <strong>24-character Recovery Key</strong> unlocks your RSA private key so you can re-encrypt it with a new password.
+                  </p>
+                </div>
+                <div>
+                  <label for="forgotUsername" class="block text-sm font-medium mb-1">Username</label>
+                  <input type="text" id="forgotUsername" required placeholder="Account username" class="field-input w-full px-3.5 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label for="forgotRecoveryKey" class="block text-sm font-medium mb-1">24-Character Recovery Key</label>
+                  <input type="text" id="forgotRecoveryKey" required placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" class="field-input w-full px-3.5 py-2.5 text-sm font-mono uppercase" />
+                </div>
+                <div>
+                  <label for="forgotNewPassword" class="block text-sm font-medium mb-1">New Master Password (min 8 chars)</label>
+                  <input type="password" id="forgotNewPassword" required minlength="8" placeholder="New strong password" class="field-input w-full px-3.5 py-2.5 text-sm" />
+                </div>
+                <button type="submit" id="forgotSubmitBtn" class="btn-accent w-full py-2.5 px-4 text-sm">
+                  Verify Recovery Key & Set New Password
+                </button>
+              </form>
+            </div>
+
+            <!-- Right Column: Recovery Key Display / Demo Quick-Seed -->
+            <div class="lg:col-span-5 space-y-6">
+              <div id="recoveryKeyBanner" class="hidden surface-card p-6 space-y-3" style="border-color: var(--warning);">
+                <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--warning);">Save This 24-Char Recovery Key Now</div>
+                <p class="text-xs text-muted-custom">
+                  Shown once upon account creation. Needed if you forget your password—without it, your encrypted private key cannot be recovered.
+                </p>
+                <div id="generatedRecoveryKeyBox" class="surface-secondary p-3.5 font-mono text-sm font-semibold text-center select-all break-all"></div>
+                <button type="button" id="copyRecoveryKeyBtn" class="btn-ghost w-full py-2 text-xs">Copy Recovery Key</button>
+              </div>
+
+              <div class="surface-card p-6 space-y-3">
+                <h3 class="text-sm font-bold">Standalone Local Demo Helper</h3>
+                <p class="text-xs text-muted-custom">
+                  Want to test immediately without typing a new account? You can seed a sample demo creator account or wipe local browser storage.
+                </p>
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <button type="button" id="seedDemoBtn" class="btn-ghost px-3.5 py-2 text-xs">Seed Demo Account ("demo_prof")</button>
+                  <button type="button" id="wipeStorageBtn" class="px-3.5 py-2 rounded-xl text-xs font-medium" style="background-color: rgba(251, 113, 133, 0.12); color: var(--danger); border: 1px solid rgba(251, 113, 133, 0.3);">
+                    Reset Local Data
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- =========================================================
+           CRYPTO INSPECTOR DRAWER / SIDEBAR
+           ========================================================= -->
+      <aside id="cryptoInspectorCol" class="hidden lg:col-span-4 surface-card p-5 space-y-4">
+        <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--border-color);">
+          <div>
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <span>Live Crypto Inspector</span>
+            </h2>
+            <p class="text-[11px] text-dim-custom">Real-time Web Crypto API telemetry</p>
+          </div>
+          <button type="button" id="clearInspectorLogBtn" class="btn-ghost px-2.5 py-1 text-[11px]">Clear</button>
+        </div>
+        <div id="inspectorLogList" class="space-y-2.5 max-h-[680px] overflow-y-auto pr-1 text-xs font-mono">
+          <div class="surface-secondary p-3 text-dim-custom">
+            Waiting for cryptographic operations (PBKDF2, RSA-OAEP, AES-GCM, SHA-256)...
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="border-t py-4 px-4 sm:px-6 text-xs text-dim-custom" style="border-color: var(--border-color); background-color: var(--bg-secondary);">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <span>CipherPulse Standalone E2EE • Powered by native <code>window.crypto.subtle</code></span>
+      <span>State stored locally in <code>localStorage</code> • Zero external servers</span>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       APPLICATION JAVASCRIPT (WEB CRYPTO API + STATE + UI)
+       ===================================================================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      // Storage keys
+      const STORAGE_KEYS = {
+        USERS: 'cipherpulse_users_v1',
+        FORMS: 'cipherpulse_forms_v1',
+        SUBMISSIONS: 'cipherpulse_submissions_v1',
+        THEME: 'cipherpulse_theme_v1',
+        SESSION_USER: 'cipherpulse_session_user_v1',
+      };
+
+      // In-memory unlocked session state (never persisted in plaintext)
+      const sessionState = {
+        username: null,
+        privateKeyCrypto: null, // CryptoKey (RSA-OAEP decrypt)
+        publicKeyCrypto: null,  // CryptoKey (RSA-OAEP encrypt)
+        publicKeyJwk: null,
+        fingerprint: null,
+      };
+
+      // Inspector telemetry log
+      const inspectorLogs = [];
+
+      function logCrypto(op, details) {
+        const entry = {
+          time: new Date().toLocaleTimeString(),
+          op,
+          details,
+        };
+        inspectorLogs.unshift(entry);
+        if (inspectorLogs.length > 40) inspectorLogs.pop();
+        renderInspector();
+      }
+
+      function renderInspector() {
+        const container = document.getElementById('inspectorLogList');
+        if (!container) return;
+        if (inspectorLogs.length === 0) {
+          container.innerHTML = `<div class="surface-secondary p-3 text-dim-custom">No cryptographic events recorded yet.</div>`;
+          return;
+        }
+        container.innerHTML = inspectorLogs.map(item => `
+          <div class="surface-secondary p-3 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold" style="color: var(--accent);">${escapeHtml(item.op)}</span>
+              <span class="text-[10px] text-dim-custom">${escapeHtml(item.time)}</span>
+            </div>
+            <div class="text-[11px] text-muted-custom break-all leading-relaxed">${escapeHtml(item.details)}</div>
+          </div>
+        `).join('');
+      }
+
+      // Toast helper (replaces alert/confirm)
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const colorMap = {
+          info: 'var(--accent)',
+          success: 'var(--success)',
+          error: 'var(--danger)',
+          warning: 'var(--warning)',
+        };
+        el.className = 'pointer-events-auto surface-card px-4 py-3 text-xs sm:text-sm font-medium shadow-lg flex items-center justify-between gap-3';
+        el.style.borderLeft = `4px solid ${colorMap[type] || colorMap.info}`;
+        el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 3600);
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Base64 <-> Uint8Array / ArrayBuffer helpers
+      function bytesToBase64(bytes) {
+        const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+        let binary = '';
+        const chunkSize = 0x8000;
+        for (let i = 0; i < arr.length; i += chunkSize) {
+          binary += String.fromCharCode.apply(null, arr.subarray(i, i + chunkSize));
+        }
+        return btoa(binary);
+      }
+
+      function base64ToBytes(b64) {
+        const binary = atob(b64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes;
+      }
+
+      function randomBytes(length) {
+        return window.crypto.getRandomValues(new Uint8Array(length));
+      }
+
+      // Generate a formatted 24-character Recovery Key (XXXX-XXXX-XXXX-XXXX-XXXX-XXXX)
+      function generateRecoveryKey() {
+        const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        const bytes = randomBytes(24);
+        let raw = '';
+        for (let i = 0; i < 24; i++) {
+          raw += alphabet[bytes[i] % alphabet.length];
+        }
+        return raw.match(/.{1,4}/g).join('-');
+      }
+
+      // SHA-256 hex digest helper
+      async function sha256Hex(dataBytesOrString) {
+        const bytes = typeof dataBytesOrString === 'string'
+          ? new TextEncoder().encode(dataBytesOrString)
+          : dataBytesOrString;
+        const hashBuf = await window.crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(hashBuf))
+          .map(b => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
+
+      // Compute short key fingerprint from public JWK
+      async function computeKeyFingerprint(publicJwk) {
+        const canonical = JSON.stringify({ kty: publicJwk.kty, n: publicJwk.n, e: publicJwk.e });
+        const hex = await sha256Hex(canonical);
+        return hex.slice(0, 16).toUpperCase().match(/.{1,4}/g).join(':');
+      }
+
+      // Derive two distinct keys via PBKDF2-HMAC-SHA256:
+      // 1) AES-GCM 256-bit key to encrypt/decrypt the RSA private key
+      // 2) Auth verifier hash so login can check credentials without exposing password
+      async function deriveCredentialsFromSecret(secretString, saltBase64, iterations = 100000) {
+        const saltBytes = base64ToBytes(saltBase64);
+        const enc = new TextEncoder();
+        const baseKey = await window.crypto.subtle.importKey(
+          'raw',
+          enc.encode(secretString),
+          'PBKDF2',
+          false,
+          ['deriveBits', 'deriveKey']
+        );
+
+        const aesWrappingKey = await window.crypto.subtle.deriveKey(
+          {
+            name: 'PBKDF2',
+            salt: saltBytes,
+            iterations,
+            hash: 'SHA-256',
+          },
+          baseKey,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+
+        // Derive 256 extra bits via PBKDF2 and hash with salt for auth verification
+        const authBits = await window.crypto.subtle.deriveBits(
+          {
+            name: 'PBKDF2',
+            salt: saltBytes,
+            iterations,
+            hash: 'SHA-256',
+          },
+          baseKey,
+          256
+        );
+        const authHash = await sha256Hex(`${saltBase64}:${bytesToBase64(authBits)}`);
+
+        logCrypto('PBKDF2-SHA256', `Derived 256-bit AES key & auth hash (${iterations} iterations, salt=${saltBase64.slice(0, 10)}...)`);
+        return { aesWrappingKey, authHash };
+      }
+
+      // Generate 2048-bit RSA-OAEP key pair
+      async function generateRsaKeyPair() {
+        logCrypto('RSA-OAEP KeyGen', 'Generating 2048-bit RSA-OAEP (SHA-256) key pair in browser...');
+        const pair = await window.crypto.subtle.generateKey(
+          {
+            name: 'RSA-OAEP',
+            modulusLength: 2048,
+            publicExponent: new Uint8Array([1, 0, 1]),
+            hash: 'SHA-256',
+          },
+          true,
+          ['encrypt', 'decrypt']
+        );
+        const publicKeyJwk = await window.crypto.subtle.exportKey('jwk', pair.publicKey);
+        const privateKeyJwk = await window.crypto.subtle.exportKey('jwk', pair.privateKey);
+        const fingerprint = await computeKeyFingerprint(publicKeyJwk);
+        logCrypto('RSA-OAEP Ready', `Exported JWK keys • Fingerprint ${fingerprint}`);
+        return {
+          publicKeyCrypto: pair.publicKey,
+          privateKeyCrypto: pair.privateKey,
+          publicKeyJwk,
+          privateKeyJwk,
+          fingerprint,
+        };
+      }
+
+      // Encrypt private key JWK with a PBKDF2-derived AES-GCM key
+      async function encryptPrivateKeyJwk(privateKeyJwk, aesWrappingKey) {
+        const iv = randomBytes(12);
+        const plainBytes = new TextEncoder().encode(JSON.stringify(privateKeyJwk));
+        const cipherBuf = await window.crypto.subtle.encrypt(
+          { name: 'AES-GCM', iv },
+          aesWrappingKey,
+          plainBytes
+        );
+        logCrypto('AES-GCM Key Lock', `Encrypted RSA private key (IV=${bytesToBase64(iv).slice(0, 12)}...)`);
+        return {
+          encPrivKey: bytesToBase64(cipherBuf),
+          privIv: bytesToBase64(iv),
+        };
+      }
+
+      // Decrypt private key JWK and import as CryptoKey
+      async function decryptPrivateKeyJwk(encPrivKeyB64, privIvB64, aesWrappingKey) {
+        const cipherBytes = base64ToBytes(encPrivKeyB64);
+        const ivBytes = base64ToBytes(privIvB64);
+        const plainBuf = await window.crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: ivBytes },
+          aesWrappingKey,
+          cipherBytes
+        );
+        const jwk = JSON.parse(new TextDecoder().decode(plainBuf));
+        const privateKeyCrypto = await window.crypto.subtle.importKey(
+          'jwk',
+          jwk,
+          { name: 'RSA-OAEP', hash: 'SHA-256' },
+          true,
+          ['decrypt']
+        );
+        logCrypto('AES-GCM Key Unlock', 'Unwrapped and imported RSA-OAEP private key into session memory');
+        return { privateKeyCrypto, privateKeyJwk: jwk };
+      }
+
+      async function importPublicKeyFromJwk(publicKeyJwk) {
+        return await window.crypto.subtle.importKey(
+          'jwk',
+          publicKeyJwk,
+          { name: 'RSA-OAEP', hash: 'SHA-256' },
+          true,
+          ['encrypt']
+        );
+      }
+
+      // Encrypt feedback payload with ephemeral AES-256-GCM key & wrap AES key with recipient RSA public key
+      async function encryptFeedbackPayload(recipientPublicKeyJwk, payloadObj) {
+        const recipientPubKey = await importPublicKeyFromJwk(recipientPublicKeyJwk);
+
+        // 1. Ephemeral AES-GCM 256-bit key
+        const aesKey = await window.crypto.subtle.generateKey(
+          { name: 'AES-GCM', length: 256 },
+          true,
+          ['encrypt', 'decrypt']
+        );
+        const iv = randomBytes(12);
+        const encoded = new TextEncoder().encode(JSON.stringify(payloadObj));
+
+        const cipherBuf = await window.crypto.subtle.encrypt(
+          { name: 'AES-GCM', iv },
+          aesKey,
+          encoded
+        );
+
+        // 2. Wrap raw AES key using recipient RSA-OAEP public key
+        const rawAesKey = await window.crypto.subtle.exportKey('raw', aesKey);
+        const wrappedKeyBuf = await window.crypto.subtle.encrypt(
+          { name: 'RSA-OAEP' },
+          recipientPubKey,
+          rawAesKey
+        );
+
+        const ivB64 = bytesToBase64(iv);
+        const ciphertextB64 = bytesToBase64(cipherBuf);
+        const wrappedAesKeyB64 = bytesToBase64(wrappedKeyBuf);
+
+        logCrypto('Hybrid Encrypt', `AES-256-GCM ciphertext (${ciphertextB64.length} chars) + RSA-OAEP wrapped key`);
+        return {
+          ciphertext: ciphertextB64,
+          iv: ivB64,
+          wrappedAesKey: wrappedAesKeyB64,
+        };
+      }
+
+      // Decrypt feedback submission using recipient's unlocked RSA-OAEP private key
+      async function decryptFeedbackSubmission(submission, privateKeyCrypto) {
+        const wrappedBytes = base64ToBytes(submission.wrappedAesKey);
+        const ivBytes = base64ToBytes(submission.iv);
+        const cipherBytes = base64ToBytes(submission.ciphertext);
+
+        const rawAesKey = await window.crypto.subtle.decrypt(
+          { name: 'RSA-OAEP' },
+          privateKeyCrypto,
+          wrappedBytes
+        );
+
+        const aesKey = await window.crypto.subtle.importKey(
+          'raw',
+          rawAesKey,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['decrypt']
+        );
+
+        const plainBuf = await window.crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: ivBytes },
+          aesKey,
+          cipherBytes
+        );
+
+        logCrypto('Hybrid Decrypt', `Unwrapped AES key & decrypted submission ${submission.id}`);
+        return JSON.parse(new TextDecoder().decode(plainBuf));
+      }
+
+      // Lightweight client-side Proof-of-Work (leading hex zeros)
+      async function computeProofOfWork(challengePrefix, difficultyHexZeros = 3, onProgress = null) {
+        const targetPrefix = '0'.repeat(difficultyHexZeros);
+        let nonce = 0;
+        const start = performance.now();
+        while (true) {
+          const candidate = `${challengePrefix}:${nonce}`;
+          const hash = await sha256Hex(candidate);
+          if (hash.startsWith(targetPrefix)) {
+            const elapsed = Math.round(performance.now() - start);
+            logCrypto('Proof-of-Work', `Solved nonce=${nonce} in ${elapsed}ms (${hash.slice(0, 12)}...)`);
+            return { nonce, hash, elapsed };
+          }
+          nonce++;
+          if (nonce % 250 === 0) {
+            if (onProgress) onProgress(nonce);
+            await new Promise(r => setTimeout(r, 0));
+          }
+        }
+      }
+
+      // LocalStorage read/write helpers with safe try/catch
+      function readStore(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (err) {
+          console.error('Storage read error:', err);
+          return fallback;
+        }
+      }
+
+      function writeStore(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (err) {
+          console.error('Storage write error:', err);
+          showToast('Browser storage quota exceeded or blocked.', 'error');
+        }
+      }
+
+      // Theme Management
+      function applyTheme(themeName) {
+        const valid = ['midnight', 'warm', 'emerald'];
+        const chosen = valid.includes(themeName) ? themeName : 'midnight';
+        document.documentElement.setAttribute('data-theme', chosen);
+        try {
+          localStorage.setItem(STORAGE_KEYS.THEME, chosen);
+        } catch (_) {}
+
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          const active = btn.getAttribute('data-theme-btn') === chosen;
+          btn.style.backgroundColor = active ? 'var(--accent)' : 'transparent';
+          btn.style.color = active ? 'var(--accent-contrast)' : 'var(--text-secondary)';
+          btn.style.fontWeight = active ? '700' : '500';
+        });
+      }
+
+      // View Navigation
+      let currentMainTab = 'submit';
+      let currentAuthSubtab = 'signup';
+      let inspectorOpen = false;
+
+      function switchMainTab(tab) {
+        currentMainTab = tab;
+        const views = {
+          submit: document.getElementById('viewSubmit'),
+          inbox: document.getElementById('viewInbox'),
+          account: document.getElementById('viewAccount'),
+        };
+        Object.entries(views).forEach(([key, el]) => {
+          el.classList.toggle('hidden', key !== tab);
+        });
+
+        document.querySelectorAll('.mode-tab').forEach(btn => {
+          const id = btn.id.replace('tab', '').toLowerCase();
+          const active = id === tab;
+          btn.style.backgroundColor = active ? 'var(--accent)' : 'transparent';
+          btn.style.color = active ? 'var(--accent-contrast)' : 'var(--text-secondary)';
+        });
+
+        if (tab === 'submit') {
+          populateTargetFormsDropdown();
+        } else if (tab === 'inbox') {
+          renderInboxSection();
+        } else if (tab === 'account') {
+          renderAccountSection();
+        }
+      }
+
+      function switchAuthSubtab(subtab) {
+        currentAuthSubtab = subtab;
+        document.querySelectorAll('.auth-subtab').forEach(btn => {
+          const active = btn.getAttribute('data-auth-tab') === subtab;
+          btn.style.backgroundColor = active ? 'var(--accent)' : 'transparent';
+          btn.style.color = active ? 'var(--accent-contrast)' : 'var(--text-secondary)';
+        });
+        document.getElementById('signupForm').classList.toggle('hidden', subtab !== 'signup');
+        document.getElementById('loginForm').classList.toggle('hidden', subtab !== 'login');
+        document.getElementById('forgotForm').classList.toggle('hidden', subtab !== 'forgot');
+      }
+
+      function toggleInspector(forceState = null) {
+        inspectorOpen = forceState !== null ? forceState : !inspectorOpen;
+        const aside = document.getElementById('cryptoInspectorCol');
+        const mainCol = document.getElementById('mainContentCol');
+        if (inspectorOpen) {
+          aside.classList.remove('hidden');
+          mainCol.classList.remove('lg:col-span-12');
+          mainCol.classList.add('lg:col-span-8');
+          renderInspector();
+        } else {
+          aside.classList.add('hidden');
+          mainCol.classList.remove('lg:col-span-8');
+          mainCol.classList.add('lg:col-span-12');
+        }
+      }
+
+      // Render top-right session pill
+      function renderSessionHeader() {
+        const container = document.getElementById('sessionControls');
+        if (sessionState.username) {
+          container.innerHTML = `
+            <span class="text-xs font-mono px-3 py-1.5 rounded-xl accent-badge">@${escapeHtml(sessionState.username)}</span>
+            <button type="button" id="headerLogoutBtn" class="btn-ghost px-3 py-2 text-xs">Logout</button>
+          `;
+          document.getElementById('headerLogoutBtn').addEventListener('click', logoutUser);
+        } else {
+          container.innerHTML = `
+            <button type="button" id="headerLoginBtn" class="btn-accent px-3.5 py-2 text-xs">Account / Login</button>
+          `;
+          document.getElementById('headerLoginBtn').addEventListener('click', () => {
+            switchMainTab('account');
+            switchAuthSubtab('login');
+          });
+        }
+      }
+
+      // Logout & wipe unlocked private key from memory
+      function logoutUser() {
+        sessionState.username = null;
+        sessionState.privateKeyCrypto = null;
+        sessionState.publicKeyCrypto = null;
+        sessionState.publicKeyJwk = null;
+        sessionState.fingerprint = null;
+        logCrypto('Session Lock', 'Wiped unlocked RSA private key from memory & ended session');
+        renderSessionHeader();
+        renderInboxSection();
+        renderAccountSection();
+        showToast('Logged out and wiped private key from memory.', 'info');
+      }
+
+      // Create Account handler
+      async function handleSignup(e) {
+        e.preventDefault();
+        const username = document.getElementById('signupUsername').value.trim().toLowerCase();
+        const password = document.getElementById('signupPassword').value;
+        const confirm = document.getElementById('signupPasswordConfirm').value;
+
+        if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
+          showToast('Username must be 3–32 chars (letters, numbers, _, ., -).', 'error');
+          return;
+        }
+        if (password.length < 8) {
+          showToast('Master password must be at least 8 characters.', 'error');
+          return;
+        }
+        if (password !== confirm) {
+          showToast('Passwords do not match.', 'error');
+          return;
+        }
+
+        const users = readStore(STORAGE_KEYS.USERS, {});
+        if (users[username]) {
+          showToast('That username already exists locally. Try logging in.', 'error');
+          return;
+        }
+
+        const btn = document.getElementById('signupSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Generating RSA-2048 & PBKDF2 Keys...';
+
+        try {
+          const rsa = await generateRsaKeyPair();
+          const recoveryKey = generateRecoveryKey();
+
+          // Password-derived encryption
+          const passSalt = bytesToBase64(randomBytes(16));
+          const passCreds = await deriveCredentialsFromSecret(password, passSalt);
+          const passEncryptedPriv = await encryptPrivateKeyJwk(rsa.privateKeyJwk, passCreds.aesWrappingKey);
+
+          // Recovery-key-derived encryption (allows Forgot Password recovery)
+          const recSalt = bytesToBase64(randomBytes(16));
+          const recCreds = await deriveCredentialsFromSecret(recoveryKey, recSalt);
+          const recEncryptedPriv = await encryptPrivateKeyJwk(rsa.privateKeyJwk, recCreds.aesWrappingKey);
+
+          users[username] = {
+            username,
+            createdAt: new Date().toISOString(),
+            publicKeyJwk: rsa.publicKeyJwk,
+            fingerprint: rsa.fingerprint,
+            passSalt,
+            authHash: passCreds.authHash,
+            encPrivKey: passEncryptedPriv.encPrivKey,
+            privIv: passEncryptedPriv.privIv,
+            recSalt,
+            recAuthHash: recCreds.authHash,
+            recEncPrivKey: recEncryptedPriv.encPrivKey,
+            recPrivIv: recEncryptedPriv.privIv,
+          };
+          writeStore(STORAGE_KEYS.USERS, users);
+
+          // Auto-create a starter form for the new user
+          const forms = readStore(STORAGE_KEYS.FORMS, []);
+          const starterForm = {
+            id: 'frm_' + Array.from(randomBytes(4)).map(b => b.toString(16).padStart(2, '0')).join(''),
+            owner: username,
+            title: `${username}'s Anonymous Feedback Box`,
+            description: 'Share honest, anonymous feedback encrypted end-to-end.',
+            createdAt: new Date().toISOString(),
+          };
+          forms.unshift(starterForm);
+          writeStore(STORAGE_KEYS.FORMS, forms);
+
+          // Activate unlocked session
+          sessionState.username = username;
+          sessionState.privateKeyCrypto = rsa.privateKeyCrypto;
+          sessionState.publicKeyCrypto = rsa.publicKeyCrypto;
+          sessionState.publicKeyJwk = rsa.publicKeyJwk;
+          sessionState.fingerprint = rsa.fingerprint;
+
+          // Display generated Recovery Key once
+          document.getElementById('recoveryKeyBanner').classList.remove('hidden');
+          document.getElementById('generatedRecoveryKeyBox').textContent = recoveryKey;
+
+          document.getElementById('signupForm').reset();
+          renderSessionHeader();
+          renderAccountSection();
+          populateTargetFormsDropdown();
+          showToast(`Account @${username} created! Save your Recovery Key.`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Failed to generate cryptographic keys.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Generate Keys & Create Account';
+        }
+      }
+
+      // Login handler
+      async function handleLogin(e) {
+        e.preventDefault();
+        const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+        const password = document.getElementById('loginPassword').value;
+
+        const users = readStore(STORAGE_KEYS.USERS, {});
+        const user = users[username];
+        if (!user) {
+          showToast('Account not found in local storage.', 'error');
+          return;
+        }
+
+        const btn = document.getElementById('loginSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Deriving Key & Unlocking...';
+
+        try {
+          const derived = await deriveCredentialsFromSecret(password, user.passSalt);
+          if (derived.authHash !== user.authHash) {
+            showToast('Invalid master password.', 'error');
+            return;
+          }
+
+          const unlocked = await decryptPrivateKeyJwk(user.encPrivKey, user.privIv, derived.aesWrappingKey);
+          const pubCrypto = await importPublicKeyFromJwk(user.publicKeyJwk);
+
+          sessionState.username = user.username;
+          sessionState.privateKeyCrypto = unlocked.privateKeyCrypto;
+          sessionState.publicKeyCrypto = pubCrypto;
+          sessionState.publicKeyJwk = user.publicKeyJwk;
+          sessionState.fingerprint = user.fingerprint || await computeKeyFingerprint(user.publicKeyJwk);
+
+          document.getElementById('loginForm').reset();
+          renderSessionHeader();
+          renderAccountSection();
+          showToast(`Welcome back, @${username}! Private key unlocked.`, 'success');
+          switchMainTab('inbox');
+        } catch (err) {
+          console.error(err);
+          showToast('Could not unlock private key. Check password.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Unlock & Login';
+        }
+      }
+
+      // Forgot Password (Recovery Key) handler
+      async function handleForgotPassword(e) {
+        e.preventDefault();
+        const username = document.getElementById('forgotUsername').value.trim().toLowerCase();
+        const recoveryKeyInput = document.getElementById('forgotRecoveryKey').value.trim().toUpperCase();
+        const newPassword = document.getElementById('forgotNewPassword').value;
+
+        if (newPassword.length < 8) {
+          showToast('New password must be at least 8 characters.', 'error');
+          return;
+        }
+
+        const users = readStore(STORAGE_KEYS.USERS, {});
+        const user = users[username];
+        if (!user || !user.recSalt || !user.recEncPrivKey) {
+          showToast('Account or recovery backup not found.', 'error');
+          return;
+        }
+
+        const btn = document.getElementById('forgotSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Verifying Recovery Key...';
+
+        try {
+          const recDerived = await deriveCredentialsFromSecret(recoveryKeyInput, user.recSalt);
+          if (recDerived.authHash !== user.recAuthHash) {
+            showToast('Invalid Recovery Key for this username.', 'error');
+            return;
+          }
+
+          // Unlock RSA private key using Recovery Key
+          const unlocked = await decryptPrivateKeyJwk(user.recEncPrivKey, user.recPrivIv, recDerived.aesWrappingKey);
+
+          // Re-encrypt RSA private key with the NEW password
+          const newPassSalt = bytesToBase64(randomBytes(16));
+          const newPassCreds = await deriveCredentialsFromSecret(newPassword, newPassSalt);
+          const reEncrypted = await encryptPrivateKeyJwk(unlocked.privateKeyJwk, newPassCreds.aesWrappingKey);
+
+          user.passSalt = newPassSalt;
+          user.authHash = newPassCreds.authHash;
+          user.encPrivKey = reEncrypted.encPrivKey;
+          user.privIv = reEncrypted.privIv;
+          users[username] = user;
+          writeStore(STORAGE_KEYS.USERS, users);
+
+          // Log user into unlocked session
+          sessionState.username = user.username;
+          sessionState.privateKeyCrypto = unlocked.privateKeyCrypto;
+          sessionState.publicKeyCrypto = await importPublicKeyFromJwk(user.publicKeyJwk);
+          sessionState.publicKeyJwk = user.publicKeyJwk;
+          sessionState.fingerprint = user.fingerprint;
+
+          document.getElementById('forgotForm').reset();
+          renderSessionHeader();
+          renderAccountSection();
+          showToast('Password reset & private key re-encrypted!', 'success');
+          switchMainTab('inbox');
+        } catch (err) {
+          console.error(err);
+          showToast('Recovery verification failed.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Verify Recovery Key & Set New Password';
+        }
+      }
+
+      // Render Account section
+      function renderAccountSection() {
+        const loggedIn = Boolean(sessionState.username && sessionState.privateKeyCrypto);
+        const profileCard = document.getElementById('accountProfileCard');
+        if (loggedIn) {
+          profileCard.classList.remove('hidden');
+          document.getElementById('profileUsernameDisplay').textContent = `@${sessionState.username}`;
+          document.getElementById('profilePublicFingerprint').textContent = `RSA-2048 Public Key Fingerprint: ${sessionState.fingerprint}`;
+        } else {
+          profileCard.classList.add('hidden');
+        }
+      }
+
+      // Export encrypted key backup JSON
+      function handleExportKeyBackup() {
+        if (!sessionState.username) return;
+        const users = readStore(STORAGE_KEYS.USERS, {});
+        const u = users[sessionState.username];
+        if (!u) return;
+        const backup = {
+          app: 'CipherPulse-E2EE',
+          exportedAt: new Date().toISOString(),
+          username: u.username,
+          fingerprint: u.fingerprint,
+          publicKeyJwk: u.publicKeyJwk,
+          passSalt: u.passSalt,
+          encPrivKey: u.encPrivKey,
+          privIv: u.privIv,
+        };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `cipherpulse-key-backup-${u.username}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported password-encrypted key backup.', 'success');
+      }
+
+      // Populate target feedback forms dropdown
+      function populateTargetFormsDropdown(preferredId = null) {
+        const forms = readStore(STORAGE_KEYS.FORMS, []);
+        const select = document.getElementById('targetFormSelect');
+        const meta = document.getElementById('selectedFormMeta');
+
+        if (forms.length === 0) {
+          select.innerHTML = `<option value="">No forms available yet — create one in Creator Inbox</option>`;
+          meta.textContent = 'Tip: Switch to "Creator Inbox & Forms" or "Account & Recovery" to create a form.';
+          return;
+        }
+
+        select.innerHTML = forms.map(f =>
+          `<option value="${escapeHtml(f.id)}">${escapeHtml(f.title)} (${escapeHtml(f.id)})</option>`
+        ).join('');
+
+        if (preferredId && forms.some(f => f.id === preferredId)) {
+          select.value = preferredId;
+        }
+
+        const activeForm = forms.find(f => f.id === select.value) || forms[0];
+        select.value = activeForm.id;
+        meta.textContent = `Form ID: ${activeForm.id} • Owner: @${activeForm.owner} • ${activeForm.description || 'Anonymous E2EE Form'}`;
+      }
+
+      // Submit Anonymous Feedback handler
+      async function handleFeedbackSubmit(e) {
+        e.preventDefault();
+        const formId = document.getElementById('targetFormSelect').value;
+        const forms = readStore(STORAGE_KEYS.FORMS, []);
+        const targetForm = forms.find(f => f.id === formId);
+        if (!targetForm) {
+          showToast('Please select or load a valid feedback form first.', 'error');
+          return;
+        }
+
+        const users = readStore(STORAGE_KEYS.USERS, {});
+        const recipient = users[targetForm.owner];
+        if (!recipient || !recipient.publicKeyJwk) {
+          showToast('Recipient public key not found.', 'error');
+          return;
+        }
+
+        const message = document.getElementById('feedbackMessage').value.trim();
+        if (!message) {
+          showToast('Please enter a feedback message.', 'error');
+          return;
+        }
+
+        const category = document.getElementById('feedbackCategory').value;
+        const rating = Number(document.getElementById('feedbackRating').value);
+        const fuzzTime = document.getElementById('optTimestampFuzz').checked;
+        const usePow = document.getElementById('optProofOfWork').checked;
+
+        const btn = document.getElementById('submitFeedbackBtn');
+        const powBox = document.getElementById('powStatusBox');
+        btn.disabled = true;
+
+        try {
+          let powProof = null;
+          if (usePow) {
+            powBox.classList.remove('hidden');
+            powBox.textContent = 'Computing client-side SHA-256 Proof-of-Work...';
+            powProof = await computeProofOfWork(`${formId}:${Date.now().toString().slice(0, 8)}`, 3, (n) => {
+              powBox.textContent = `Computing Proof-of-Work... checked ${n} nonces`;
+            });
+            powBox.textContent = `Proof-of-Work solved (nonce=${powProof.nonce} in ${powProof.elapsed}ms)`;
+          } else {
+            powBox.classList.add('hidden');
+          }
+
+          const payloadObj = {
+            category,
+            rating,
+            message,
+            submittedClientAt: new Date().toISOString(),
+          };
+
+          const encrypted = await encryptFeedbackPayload(recipient.publicKeyJwk, payloadObj);
+
+          // Timestamp fuzzing: round to nearest hour if enabled
+          const now = new Date();
+          if (fuzzTime) {
+            now.setMinutes(0, 0, 0);
+          }
+
+          const submissionRecord = {
+            id: 'sub_' + Array.from(randomBytes(5)).map(b => b.toString(16).padStart(2, '0')).join(''),
+            formId: targetForm.id,
+            recipientOwner: targetForm.owner,
+            storedAt: now.toISOString(),
+            fuzzedTimestamp: fuzzTime,
+            powNonce: powProof ? powProof.nonce : null,
+            ciphertext: encrypted.ciphertext,
+            iv: encrypted.iv,
+            wrappedAesKey: encrypted.wrappedAesKey,
+          };
+
+          const submissions = readStore(STORAGE_KEYS.SUBMISSIONS, []);
+          submissions.unshift(submissionRecord);
+          writeStore(STORAGE_KEYS.SUBMISSIONS, submissions);
+
+          document.getElementById('lastSubmissionReceipt').innerHTML = `
+            <div><strong style="color:var(--accent)">Submission ID:</strong> ${escapeHtml(submissionRecord.id)}</div>
+            <div><strong style="color:var(--accent)">Target Form:</strong> ${escapeHtml(targetForm.id)} (@${escapeHtml(targetForm.owner)})</div>
+            <div><strong style="color:var(--accent)">Stored Timestamp:</strong> ${escapeHtml(submissionRecord.storedAt)} ${fuzzTime ? '(Fuzzed to hour)' : '(Exact)'}</div>
+            <div><strong style="color:var(--accent)">AES-GCM IV:</strong> ${escapeHtml(submissionRecord.iv)}</div>
+            <div><strong style="color:var(--accent)">RSA Wrapped Key:</strong> ${escapeHtml(submissionRecord.wrappedAesKey.slice(0, 64))}...</div>
+            <div><strong style="color:var(--accent)">Ciphertext:</strong> ${escapeHtml(submissionRecord.ciphertext.slice(0, 96))}...</div>
+          `;
+
+          document.getElementById('feedbackMessage').value = '';
+          showToast('Feedback encrypted & stored anonymously!', 'success');
+          if (sessionState.username === targetForm.owner && sessionState.privateKeyCrypto) {
+            renderInboxSection();
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('Encryption failed during submission.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      // Create new feedback form
+      function handleCreateForm(e) {
+        e.preventDefault();
+        if (!sessionState.username) {
+          showToast('Please login first to create a form.', 'error');
+          return;
+        }
+        const title = document.getElementById('newFormTitle').value.trim();
+        const description = document.getElementById('newFormDesc').value.trim();
+        if (!title) return;
+
+        const forms = readStore(STORAGE_KEYS.FORMS, []);
+        const newForm = {
+          id: 'frm_' + Array.from(randomBytes(4)).map(b => b.toString(16).padStart(2, '0')).join(''),
+          owner: sessionState.username,
+          title,
+          description: description || 'Anonymous end-to-end encrypted feedback form.',
+          createdAt: new Date().toISOString(),
+        };
+        forms.unshift(newForm);
+        writeStore(STORAGE_KEYS.FORMS, forms);
+
+        document.getElementById('createFormForm').reset();
+        logCrypto('Form Created', `Created form ${newForm.id} bound to @${sessionState.username} public key`);
+        showToast(`Form "${title}" created!`, 'success');
+        populateTargetFormsDropdown(newForm.id);
+        renderInboxSection();
+      }
+
+      // Render Creator Inbox & Forms
+      async function renderInboxSection() {
+        const authed = Boolean(sessionState.username && sessionState.privateKeyCrypto);
+        document.getElementById('inboxAuthGate').classList.toggle('hidden', authed);
+        document.getElementById('inboxDashboard').classList.toggle('hidden', !authed);
+        if (!authed) return;
+
+        document.getElementById('activeUserKeyFingerprint').textContent = `Key: ${sessionState.fingerprint}`;
+
+        const allForms = readStore(STORAGE_KEYS.FORMS, []);
+        const myForms = allForms.filter(f => f.owner === sessionState.username);
+        document.getElementById('formCountBadge').textContent = String(myForms.length);
+
+        const formsListEl = document.getElementById('userFormsList');
+        if (myForms.length === 0) {
+          formsListEl.innerHTML = `<div class="surface-secondary p-4 text-xs text-muted-custom">No forms created yet. Use the form above to create your first anonymous feedback box.</div>`;
+        } else {
+          formsListEl.innerHTML = myForms.map(f => {
+            const shareUrl = `${window.location.href.split('#')[0]}#form=${encodeURIComponent(f.id)}`;
+            return `
+              <div class="surface-secondary p-4 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-sm">${escapeHtml(f.title)}</div>
+                    <div class="text-xs font-mono text-dim-custom">ID: ${escapeHtml(f.id)}</div>
+                  </div>
+                  <button type="button" data-open-form="${escapeHtml(f.id)}" class="open-form-submit-btn btn-ghost px-2.5 py-1 text-xs">Open Form</button>
+                </div>
+                <p class="text-xs text-muted-custom">${escapeHtml(f.description)}</p>
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <button type="button" data-copy-link="${escapeHtml(shareUrl)}" class="copy-share-link-btn btn-ghost px-2.5 py-1 text-xs">Copy Share Link</button>
+                  <button type="button" data-copy-id="${escapeHtml(f.id)}" class="copy-form-id-btn btn-ghost px-2.5 py-1 text-xs">Copy Form ID</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Populate inbox form filter
+        const filterSelect = document.getElementById('inboxFormFilter');
+        const prevFilter = filterSelect.value;
+        filterSelect.innerHTML = `<option value="ALL">All My Forms (${myForms.length})</option>` +
+          myForms.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.title)}</option>`).join('');
+        if (prevFilter && (prevFilter === 'ALL' || myForms.some(f => f.id === prevFilter))) {
+          filterSelect.value = prevFilter;
+        }
+
+        const selectedFilter = filterSelect.value;
+        document.getElementById('inboxFilterSubtitle').textContent = selectedFilter === 'ALL'
+          ? 'Showing submissions across all of your forms'
+          : `Filtering submissions for form ${selectedFilter}`;
+
+        const myFormIds = new Set(myForms.map(f => f.id));
+        const allSubmissions = readStore(STORAGE_KEYS.SUBMISSIONS, []);
+        const matchingSubs = allSubmissions.filter(s =>
+          myFormIds.has(s.formId) && (selectedFilter === 'ALL' || s.formId === selectedFilter)
+        );
+
+        const inboxEl = document.getElementById('inboxItemsList');
+        if (matchingSubs.length === 0) {
+          inboxEl.innerHTML = `<div class="surface-secondary p-6 text-center text-xs text-muted-custom">No encrypted feedback submissions found yet. Switch to <strong>Submit Anonymous Feedback</strong> to send a test message!</div>`;
+          return;
+        }
+
+        const renderedCards = await Promise.all(matchingSubs.map(async (sub) => {
+          const formObj = myForms.find(f => f.id === sub.formId);
+          const formTitle = formObj ? formObj.title : sub.formId;
+          try {
+            const plain = await decryptFeedbackSubmission(sub, sessionState.privateKeyCrypto);
+            return `
+              <div class="surface-secondary p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2" style="border-color: var(--border-color);">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full accent-badge">${escapeHtml(plain.category || 'Feedback')}</span>
+                    <span class="text-xs font-mono">Rating: ${escapeHtml(String(plain.rating || '—'))}/5</span>
+                    <span class="text-xs text-dim-custom">• ${escapeHtml(formTitle)}</span>
+                  </div>
+                  <span class="text-[11px] font-mono text-dim-custom">${escapeHtml(sub.storedAt)}</span>
+                </div>
+                <p class="text-sm whitespace-pre-wrap leading-relaxed">${escapeHtml(plain.message)}</p>
+                <details class="text-xs font-mono">
+                  <summary class="cursor-pointer text-dim-custom hover:underline">Inspect Raw Stored Ciphertext & Wrapped AES Key</summary>
+                  <div class="mt-2 p-3 rounded-lg space-y-1.5 break-all" style="background-color: var(--bg-input);">
+                    <div><span style="color:var(--accent)">IV:</span> ${escapeHtml(sub.iv)}</div>
+                    <div><span style="color:var(--accent)">Wrapped AES Key:</span> ${escapeHtml(sub.wrappedAesKey)}</div>
+                    <div><span style="color:var(--accent)">Ciphertext:</span> ${escapeHtml(sub.ciphertext)}</div>
+                  </div>
+                </details>
+              </div>
+            `;
+          } catch (err) {
+            return `
+              <div class="surface-secondary p-4 space-y-2" style="border-color: var(--danger);">
+                <div class="text-xs font-bold" style="color: var(--danger);">Decryption Failed (${escapeHtml(sub.id)})</div>
+                <p class="text-xs text-muted-custom">This submission could not be unwrapped with the currently loaded private key.</p>
+                <div class="text-[11px] font-mono break-all text-dim-custom">Ciphertext: ${escapeHtml(sub.ciphertext)}</div>
+              </div>
+            `;
+          }
+        }));
+
+        inboxEl.innerHTML = renderedCards.join('');
+      }
+
+      // Seed a demo creator account for fast local testing
+      async function seedDemoAccount() {
+        const users = readStore(STORAGE_KEYS.USERS, {});
+        const demoUser = 'demo_prof';
+        const demoPass = 'CipherPass123!';
+        const demoRecovery = 'DEMO-KEY9-SAFE-2026-LOCK-PASS';
+
+        if (users[demoUser]) {
+          showToast('Demo account "@demo_prof" already exists. Use password: CipherPass123!', 'info');
+          switchAuthSubtab('login');
+          document.getElementById('loginUsername').value = demoUser;
+          document.getElementById('loginPassword').value = demoPass;
+          return;
+        }
+
+        const rsa = await generateRsaKeyPair();
+        const passSalt = bytesToBase64(randomBytes(16));
+        const passCreds = await deriveCredentialsFromSecret(demoPass, passSalt);
+        const passEnc = await encryptPrivateKeyJwk(rsa.privateKeyJwk, passCreds.aesWrappingKey);
+
+        const recSalt = bytesToBase64(randomBytes(16));
+        const recCreds = await deriveCredentialsFromSecret(demoRecovery, recSalt);
+        const recEnc = await encryptPrivateKeyJwk(rsa.privateKeyJwk, recCreds.aesWrappingKey);
+
+        users[demoUser] = {
+          username: demoUser,
+          createdAt: new Date().toISOString(),
+          publicKeyJwk: rsa.publicKeyJwk,
+          fingerprint: rsa.fingerprint,
+          passSalt,
+          authHash: passCreds.authHash,
+          encPrivKey: passEnc.encPrivKey,
+          privIv: passEnc.privIv,
+          recSalt,
+          recAuthHash: recCreds.authHash,
+          recEncPrivKey: recEnc.encPrivKey,
+          recPrivIv: recEnc.privIv,
+        };
+        writeStore(STORAGE_KEYS.USERS, users);
+
+        const forms = readStore(STORAGE_KEYS.FORMS, []);
+        if (!forms.some(f => f.owner === demoUser)) {
+          forms.unshift({
+            id: 'frm_demo101',
+            owner: demoUser,
+            title: 'CS101 Anonymous Course & Lab Pulse',
+            description: 'Share honest feedback on lectures, assignments, and pace.',
+            createdAt: new Date().toISOString(),
+          });
+          writeStore(STORAGE_KEYS.FORMS, forms);
+        }
+
+        document.getElementById('loginUsername').value = demoUser;
+        document.getElementById('loginPassword').value = demoPass;
+        switchAuthSubtab('login');
+        populateTargetFormsDropdown('frm_demo101');
+        showToast('Seeded @demo_prof (Pass: CipherPass123! • Recovery: DEMO-KEY9-SAFE-2026-LOCK-PASS)', 'success');
+      }
+
+      // Copy text helper using execCommand fallback for iframe/local compatibility
+      function copyTextToClipboard(text, successMsg = 'Copied to clipboard!') {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast(successMsg, 'success'),
+            () => fallbackCopy(text, successMsg)
+          );
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg, 'success');
+        } catch (_) {
+          showToast('Copy failed. Please select and copy manually.', 'error');
+        } finally {
+          ta.remove();
+        }
+      }
+
+      // Check URL hash for #form=<id>
+      function checkHashFormLink() {
+        const hash = window.location.hash || '';
+        const match = hash.match(/form=([a-zA-Z0-9_-]+)/);
+        if (match && match[1]) {
+          const formId = match[1];
+          document.getElementById('sharedLinkNotice').classList.remove('hidden');
+          document.getElementById('manualFormIdInput').value = formId;
+          switchMainTab('submit');
+          populateTargetFormsDropdown(formId);
+        }
+      }
+
+      // Bind all UI event listeners
+      function bindEvents() {
+        // Theme buttons
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          btn.addEventListener('click', () => applyTheme(btn.getAttribute('data-theme-btn')));
+        });
+
+        // Main mode tabs
+        document.getElementById('tabSubmit').addEventListener('click', () => switchMainTab('submit'));
+        document.getElementById('tabInbox').addEventListener('click', () => switchMainTab('inbox'));
+        document.getElementById('tabAccount').addEventListener('click', () => switchMainTab('account'));
+
+        // Auth subtabs
+        document.querySelectorAll('.auth-subtab').forEach(btn => {
+          btn.addEventListener('click', () => switchAuthSubtab(btn.getAttribute('data-auth-tab')));
+        });
+        document.getElementById('jumpForgotBtn').addEventListener('click', () => switchAuthSubtab('forgot'));
+
+        // Auth forms
+        document.getElementById('signupForm').addEventListener('submit', handleSignup);
+        document.getElementById('loginForm').addEventListener('submit', handleLogin);
+        document.getElementById('forgotForm').addEventListener('submit', handleForgotPassword);
+        document.getElementById('logoutBtn').addEventListener('click', logoutUser);
+        document.getElementById('exportKeyBackupBtn').addEventListener('click', handleExportKeyBackup);
+
+        // Copy recovery key
+        document.getElementById('copyRecoveryKeyBtn').addEventListener('click', () => {
+          const keyText = document.getElementById('generatedRecoveryKeyBox').textContent.trim();
+          if (keyText) copyTextToClipboard(keyText, 'Recovery Key copied!');
+        });
+
+        // Demo & wipe helpers
+        document.getElementById('seedDemoBtn').addEventListener('click', seedDemoAccount);
+        document.getElementById('wipeStorageBtn').addEventListener('click', () => {
+          Object.values(STORAGE_KEYS).forEach(k => {
+            if (k !== STORAGE_KEYS.THEME) localStorage.removeItem(k);
+          });
+          logoutUser();
+          populateTargetFormsDropdown();
+          showToast('Cleared local accounts, forms, and encrypted submissions.', 'info');
+        });
+
+        // Target form selector & manual ID loader
+        document.getElementById('targetFormSelect').addEventListener('change', (e) => {
+          populateTargetFormsDropdown(e.target.value);
+        });
+        document.getElementById('loadManualFormBtn').addEventListener('click', () => {
+          const id = document.getElementById('manualFormIdInput').value.trim();
+          const forms = readStore(STORAGE_KEYS.FORMS, []);
+          if (!forms.some(f => f.id === id)) {
+            showToast('Form ID not found locally.', 'error');
+            return;
+          }
+          populateTargetFormsDropdown(id);
+          showToast(`Loaded form ${id}`, 'success');
+        });
+
+        // Feedback submission
+        document.getElementById('feedbackForm').addEventListener('submit', handleFeedbackSubmit);
+
+        // Inbox gate buttons & form creation
+        document.getElementById('gateGoAccountBtn').addEventListener('click', () => switchMainTab('account'));
+        document.getElementById('gateGoSubmitBtn').addEventListener('click', () => switchMainTab('submit'));
+        document.getElementById('createFormForm').addEventListener('submit', handleCreateForm);
+        document.getElementById('inboxFormFilter').addEventListener('change', renderInboxSection);
+        document.getElementById('refreshInboxBtn').addEventListener('click', renderInboxSection);
+
+        // Delegated actions inside forms list
+        document.getElementById('userFormsList').addEventListener('click', (e) => {
+          const openBtn = e.target.closest('.open-form-submit-btn');
+          if (openBtn) {
+            const fid = openBtn.getAttribute('data-open-form');
+            switchMainTab('submit');
+            populateTargetFormsDropdown(fid);
+            return;
+          }
+          const copyLinkBtn = e.target.closest('.copy-share-link-btn');
+          if (copyLinkBtn) {
+            copyTextToClipboard(copyLinkBtn.getAttribute('data-copy-link'), 'Shareable form link copied!');
+            return;
+          }
+          const copyIdBtn = e.target.closest('.copy-form-id-btn');
+          if (copyIdBtn) {
+            copyTextToClipboard(copyIdBtn.getAttribute('data-copy-id'), 'Form ID copied!');
+          }
+        });
+
+        // Inspector toggle & clear
+        document.getElementById('toggleInspectorBtn').addEventListener('click', () => toggleInspector());
+        document.getElementById('clearInspectorLogBtn').addEventListener('click', () => {
+          inspectorLogs.length = 0;
+          renderInspector();
+        });
+
+        // Copy / Download standalone index.html
+        document.getElementById('copyHtmlBtn').addEventListener('click', () => {
+          const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          copyTextToClipboard(fullHtml, 'Full index.html code copied!');
+        });
+        document.getElementById('downloadHtmlBtn').addEventListener('click', () => {
+          const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'index.html';
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('Downloaded standalone index.html!', 'success');
+        });
+
+        // Reset shared link banner
+        document.getElementById('clearHashBtn').addEventListener('click', () => {
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+          document.getElementById('sharedLinkNotice').classList.add('hidden');
+        });
+
+        window.addEventListener('hashchange', checkHashFormLink);
+      }
+
+      // Initialize app on DOM ready
+      document.addEventListener('DOMContentLoaded', () => {
+        const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || 'midnight';
+        applyTheme(savedTheme);
+        bindEvents();
+        renderSessionHeader();
+        switchAuthSubtab('signup');
+        switchMainTab('submit');
+        populateTargetFormsDropdown();
+        renderAccountSection();
+        checkHashFormLink();
+      });
+    })();
+  </script>
+</body>
+</html>
