@@ -1211,6 +1211,7 @@
             owner:username,title:username+"'s Anonymous Feedback Box",description:'Share honest, anonymous feedback encrypted end-to-end.',createdAt:new Date().toISOString()});writeStore(STORAGE_KEYS.FORMS,forms);
           sessionState.username=username;sessionState.privateKeyCrypto=rsa.privateKeyCrypto;sessionState.publicKeyCrypto=rsa.publicKeyCrypto;
           sessionState.publicKeyJwk=rsa.publicKeyJwk;sessionState.fingerprint=rsa.fingerprint;
+          await migrateLocalFormsToCloud();
           document.getElementById('recoveryKeyBanner').classList.remove('hidden');document.getElementById('generatedRecoveryKeyBox').textContent=recoveryKey;
           document.getElementById('otpForm').reset();document.getElementById('otpForm').classList.add('hidden');pendingSignup=null;
           renderSessionHeader();renderAccountSection();populateTargetFormsDropdown();showToast('Email verified! Account created. Save your Recovery Key now.','success');switchMainTab('account');
@@ -1276,6 +1277,7 @@
           sessionState.publicKeyCrypto=pubCrypto;
           sessionState.publicKeyJwk=publicKeyJwk;
           sessionState.fingerprint=user.fingerprint;
+          await migrateLocalFormsToCloud();
           document.getElementById('loginForm').reset();
           if(recoveryKey){
             document.getElementById('recoveryKeyBanner').classList.remove('hidden');
