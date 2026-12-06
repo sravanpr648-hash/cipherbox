@@ -1004,6 +1004,53 @@
         }
       }
 
+ 
+      async function getSharedForm(formId) {
+        const { data, error } = await supabaseClient.from('feedback_forms')
+          .select('id,owner_id,owner_username,title,description,public_key,created_at')
+          .eq('id', formId).maybeSingle();
+        if (error) throw error;
+        if (!data) return null;
+        let publicKey = data.public_key;
+        if (typeof publicKey === 'string') { try { publicKey = JSON.parse(publicKey); } catch (_) {} }
+        return { id:data.id, owner:data.owner_username, ownerId:data.owner_id, title:data.title,
+          description:data.description || '', publicKeyJwk:publicKey, createdAt:data.created_at };
+      }
+
+      async function loadOwnSharedForms() {
+        const { data: authData, error: authError } = await supabaseClient.auth.getUser();
+        if (authError || !authData.user) throw new Error('Please sign in again to access your forms.');
+        const { data, error } = await supabaseClient.from('feedback_forms').select('*')
+          .eq('owner_id', authData.user.id).order('created_at', { ascending:false });
+        if (error) throw error;
+        return (data || []).map(f => ({ id:f.id, owner:f.owner_username, ownerId:f.owner_id,
+          title:f.title, description:f.description || '', publicKeyJwk: typeof f.public_key === 'string' ? JSON.parse(f.public_key) : f.public_key,
+          createdAt:f.created_at }));
+      }
+
+      async function migrateLocalFormsToCloud() {
+        try {
+          const { data: authData } = await supabaseClient.auth.getUser();
+          if (!authData.user) return;
+          const users = readStore(STORAGE_KEYS.USERS, {});
+          const localUser = users[sessionState.username];
+          const publicKey = sessionState.publicKeyJwk || (localUser && localUser.publicKeyJwk);
+          if (!publicKey) return;
+          const localForms = readStore(STORAGE_KEYS.FORMS, []).filter(f => f.owner === sessionState.username);
+          for (const f of localForms) {
+            const { data: existing } = await supabaseClient.from('feedback_forms').select('id,owner_id').eq('id',f.id).maybeSingle();
+            if (existing && existing.owner_id !== authData.user.id) continue;
+            if (!existing) {
+              const { error } = await supabaseClient.from('feedback_forms').insert({
+                id:f.id, owner_id:authData.user.id, owner_username:sessionState.username,
+                title:f.title, description:f.description || '', public_key:publicKey, created_at:f.createdAt || new Date().toISOString()
+              });
+              if (error) console.warn('Legacy form migration skipped:', error.message);
+            }
+          }
+        } catch (err) { console.warn('Legacy form migration:', err.message); }
+      }
+
       // Theme Management
       function applyTheme(themeName) {
         const valid = ['midnight', 'warm', 'emerald'];
@@ -1353,156 +1400,120 @@
       }
 
       // Populate target feedback forms dropdown
-      function populateTargetFormsDropdown(preferredId = null) {
-        const forms = readStore(STORAGE_KEYS.FORMS, []);
+      async function populateTargetFormsDropdown(preferredId = null) {
         const select = document.getElementById('targetFormSelect');
         const meta = document.getElementById('selectedFormMeta');
-
-        if (forms.length === 0) {
-          select.innerHTML = `<option value="">No forms available yet — create one in Creator Inbox</option>`;
-          meta.textContent = 'Tip: Switch to "Creator Inbox & Forms" or "Account & Recovery" to create a form.';
-          return;
+        const requestedId = preferredId || (new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('form'));
+        try {
+          let forms = [];
+          if (requestedId) {
+            const shared = await getSharedForm(requestedId);
+            if (shared) forms = [shared];
+          } else if (sessionState.username) {
+            forms = await loadOwnSharedForms();
+          }
+          if (!forms.length) {
+            const local = readStore(STORAGE_KEYS.FORMS, []);
+            forms = local.filter(f => f.owner === sessionState.username);
+          }
+          if (!forms.length) {
+            select.innerHTML = '<option value="">No forms available — open a valid share link</option>';
+            meta.textContent = requestedId ? 'This shared form could not be found.' : 'Create a form in Creator Inbox.';
+            return;
+          }
+          select.innerHTML = forms.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.title)} (${escapeHtml(f.id)})</option>`).join('');
+          const active = forms.find(f => f.id === requestedId) || forms.find(f => f.id === preferredId) || forms[0];
+          select.value = active.id;
+          meta.textContent = `Form ID: ${active.id} • Owner: @${active.owner} • ${active.description || 'Anonymous E2EE Form'}`;
+        } catch (err) {
+          console.error(err);
+          select.innerHTML = '<option value="">Unable to load shared form</option>';
+          meta.textContent = 'Could not connect to the feedback database. Please try again.';
         }
-
-        select.innerHTML = forms.map(f =>
-          `<option value="${escapeHtml(f.id)}">${escapeHtml(f.title)} (${escapeHtml(f.id)})</option>`
-        ).join('');
-
-        if (preferredId && forms.some(f => f.id === preferredId)) {
-          select.value = preferredId;
-        }
-
-        const activeForm = forms.find(f => f.id === select.value) || forms[0];
-        select.value = activeForm.id;
-        meta.textContent = `Form ID: ${activeForm.id} • Owner: @${activeForm.owner} • ${activeForm.description || 'Anonymous E2EE Form'}`;
       }
 
       // Submit Anonymous Feedback handler
+      // Submit Anonymous Feedback handler
       async function handleFeedbackSubmit(e) {
         e.preventDefault();
-        const formId = document.getElementById('targetFormSelect').value;
-        const forms = readStore(STORAGE_KEYS.FORMS, []);
-        const targetForm = forms.find(f => f.id === formId);
-        if (!targetForm) {
-          showToast('Please select or load a valid feedback form first.', 'error');
-          return;
-        }
-
-        const users = readStore(STORAGE_KEYS.USERS, {});
-        const recipient = users[targetForm.owner];
-        if (!recipient || !recipient.publicKeyJwk) {
-          showToast('Recipient public key not found.', 'error');
-          return;
-        }
-
+        const formId = document.getElementById('targetFormSelect').value || document.getElementById('manualFormIdInput').value.trim();
+        if (!formId) { showToast('Please open a valid feedback share link first.', 'error'); return; }
         const message = document.getElementById('feedbackMessage').value.trim();
-        if (!message) {
-          showToast('Please enter a feedback message.', 'error');
-          return;
-        }
-
+        if (!message) { showToast('Please enter a feedback message.', 'error'); return; }
         const category = document.getElementById('feedbackCategory').value;
         const rating = Number(document.getElementById('feedbackRating').value);
         const fuzzTime = document.getElementById('optTimestampFuzz').checked;
         const usePow = document.getElementById('optProofOfWork').checked;
-
         const btn = document.getElementById('submitFeedbackBtn');
         const powBox = document.getElementById('powStatusBox');
         btn.disabled = true;
-
         try {
+          const targetForm = await getSharedForm(formId);
+          if (!targetForm || !targetForm.publicKeyJwk) throw new Error('This feedback form does not exist or its public key is unavailable.');
           let powProof = null;
           if (usePow) {
-            powBox.classList.remove('hidden');
-            powBox.textContent = 'Computing client-side SHA-256 Proof-of-Work...';
-            powProof = await computeProofOfWork(`${formId}:${Date.now().toString().slice(0, 8)}`, 3, (n) => {
-              powBox.textContent = `Computing Proof-of-Work... checked ${n} nonces`;
-            });
+            powBox.classList.remove('hidden'); powBox.textContent = 'Computing client-side SHA-256 Proof-of-Work...';
+            powProof = await computeProofOfWork(`${formId}:${Date.now().toString().slice(0,8)}`,3,n=>{powBox.textContent=`Computing Proof-of-Work... checked ${n} nonces`;});
             powBox.textContent = `Proof-of-Work solved (nonce=${powProof.nonce} in ${powProof.elapsed}ms)`;
-          } else {
-            powBox.classList.add('hidden');
-          }
-
-          const payloadObj = {
-            category,
-            rating,
-            message,
-            submittedClientAt: new Date().toISOString(),
-          };
-
-          const encrypted = await encryptFeedbackPayload(recipient.publicKeyJwk, payloadObj);
-
-          // Timestamp fuzzing: round to nearest hour if enabled
-          const now = new Date();
-          if (fuzzTime) {
-            now.setMinutes(0, 0, 0);
-          }
-
+          } else powBox.classList.add('hidden');
+          const encrypted = await encryptFeedbackPayload(targetForm.publicKeyJwk, {
+            category, rating, message, submittedClientAt:new Date().toISOString()
+          });
+          const now = new Date(); if (fuzzTime) now.setMinutes(0,0,0);
           const submissionRecord = {
-            id: 'sub_' + Array.from(randomBytes(5)).map(b => b.toString(16).padStart(2, '0')).join(''),
-            formId: targetForm.id,
-            recipientOwner: targetForm.owner,
-            storedAt: now.toISOString(),
-            fuzzedTimestamp: fuzzTime,
-            powNonce: powProof ? powProof.nonce : null,
-            ciphertext: encrypted.ciphertext,
-            iv: encrypted.iv,
-            wrappedAesKey: encrypted.wrappedAesKey,
+            id:'sub_'+Array.from(randomBytes(5)).map(b=>b.toString(16).padStart(2,'0')).join(''),
+            formId:targetForm.id, storedAt:now.toISOString(), fuzzedTimestamp:fuzzTime,
+            powNonce:powProof ? String(powProof.nonce) : null,
+            ciphertext:encrypted.ciphertext, iv:encrypted.iv, wrappedAesKey:encrypted.wrappedAesKey
           };
-
-          const submissions = readStore(STORAGE_KEYS.SUBMISSIONS, []);
-          submissions.unshift(submissionRecord);
-          writeStore(STORAGE_KEYS.SUBMISSIONS, submissions);
-
+          const { error } = await supabaseClient.from('feedback_submissions').insert({
+            id:submissionRecord.id, form_id:submissionRecord.formId, stored_at:submissionRecord.storedAt,
+            fuzzed_timestamp:submissionRecord.fuzzedTimestamp, pow_nonce:submissionRecord.powNonce,
+            ciphertext:submissionRecord.ciphertext, iv:submissionRecord.iv, wrapped_aes_key:submissionRecord.wrappedAesKey
+          });
+          if (error) throw error;
           document.getElementById('lastSubmissionReceipt').innerHTML = `
             <div><strong style="color:var(--accent)">Submission ID:</strong> ${escapeHtml(submissionRecord.id)}</div>
             <div><strong style="color:var(--accent)">Target Form:</strong> ${escapeHtml(targetForm.id)} (@${escapeHtml(targetForm.owner)})</div>
-            <div><strong style="color:var(--accent)">Stored Timestamp:</strong> ${escapeHtml(submissionRecord.storedAt)} ${fuzzTime ? '(Fuzzed to hour)' : '(Exact)'}</div>
-            <div><strong style="color:var(--accent)">AES-GCM IV:</strong> ${escapeHtml(submissionRecord.iv)}</div>
-            <div><strong style="color:var(--accent)">RSA Wrapped Key:</strong> ${escapeHtml(submissionRecord.wrappedAesKey.slice(0, 64))}...</div>
-            <div><strong style="color:var(--accent)">Ciphertext:</strong> ${escapeHtml(submissionRecord.ciphertext.slice(0, 96))}...</div>
-          `;
-
+            <div><strong style="color:var(--accent)">Stored Timestamp:</strong> ${escapeHtml(submissionRecord.storedAt)} ${fuzzTime?'(Fuzzed to hour)':'(Exact)'}</div>
+            <div><strong style="color:var(--accent)">Encrypted feedback stored successfully.</strong></div>`;
           document.getElementById('feedbackMessage').value = '';
-          showToast('Feedback encrypted & stored anonymously!', 'success');
-          if (sessionState.username === targetForm.owner && sessionState.privateKeyCrypto) {
-            renderInboxSection();
-          }
+          showToast('Feedback encrypted and submitted successfully!', 'success');
+          if (sessionState.username === targetForm.owner && sessionState.privateKeyCrypto) renderInboxSection();
         } catch (err) {
-          console.error(err);
-          showToast('Encryption failed during submission.', 'error');
-        } finally {
-          btn.disabled = false;
-        }
+          console.error(err); showToast(err.message || 'Could not submit encrypted feedback. Check database setup.', 'error');
+        } finally { btn.disabled = false; }
       }
 
       // Create new feedback form
-      function handleCreateForm(e) {
+      async function handleCreateForm(e) {
         e.preventDefault();
-        if (!sessionState.username) {
-          showToast('Please login first to create a form.', 'error');
-          return;
-        }
+        if (!sessionState.username) { showToast('Please login first to create a form.', 'error'); return; }
         const title = document.getElementById('newFormTitle').value.trim();
         const description = document.getElementById('newFormDesc').value.trim();
         if (!title) return;
-
-        const forms = readStore(STORAGE_KEYS.FORMS, []);
-        const newForm = {
-          id: 'frm_' + Array.from(randomBytes(4)).map(b => b.toString(16).padStart(2, '0')).join(''),
-          owner: sessionState.username,
-          title,
-          description: description || 'Anonymous end-to-end encrypted feedback form.',
-          createdAt: new Date().toISOString(),
-        };
-        forms.unshift(newForm);
-        writeStore(STORAGE_KEYS.FORMS, forms);
-
-        document.getElementById('createFormForm').reset();
-        logCrypto('Form Created', `Created form ${newForm.id} bound to @${sessionState.username} public key`);
-        showToast(`Form "${title}" created!`, 'success');
-        populateTargetFormsDropdown(newForm.id);
-        renderInboxSection();
+        try {
+          const { data: authData, error: authError } = await supabaseClient.auth.getUser();
+          if (authError || !authData.user) throw new Error('Please sign in again.');
+          if (!sessionState.publicKeyJwk) throw new Error('Your public encryption key is not loaded. Please log in again.');
+          const newForm = {
+            id:'frm_'+Array.from(randomBytes(4)).map(b=>b.toString(16).padStart(2,'0')).join(''),
+            owner:sessionState.username, title,
+            description:description || 'Anonymous end-to-end encrypted feedback form.',
+            createdAt:new Date().toISOString()
+          };
+          const { error } = await supabaseClient.from('feedback_forms').insert({
+            id:newForm.id, owner_id:authData.user.id, owner_username:newForm.owner,
+            title:newForm.title, description:newForm.description, public_key:sessionState.publicKeyJwk,
+            created_at:newForm.createdAt
+          });
+          if (error) throw error;
+          const forms=readStore(STORAGE_KEYS.FORMS,[]); forms.unshift(newForm); writeStore(STORAGE_KEYS.FORMS,forms);
+          document.getElementById('createFormForm').reset();
+          logCrypto('Form Created',`Created cloud form ${newForm.id} for @${sessionState.username}`);
+          showToast(`Form "${title}" created!`,'success');
+          await populateTargetFormsDropdown(newForm.id); await renderInboxSection();
+        } catch(err) { console.error(err); showToast(err.message || 'Could not create form. Run the Supabase SQL setup first.','error'); }
       }
 
       // Render Creator Inbox & Forms
