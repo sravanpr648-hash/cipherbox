@@ -1527,8 +1527,28 @@
 
         document.getElementById('activeUserKeyFingerprint').textContent = `Key: ${sessionState.fingerprint}`;
 
-        const allForms = readStore(STORAGE_KEYS.FORMS, []);
-        const myForms = allForms.filter(f => f.owner === sessionState.username);
+        let myForms = [];
+        let allSubmissions = [];
+        try {
+          myForms = await loadOwnSharedForms();
+          if (myForms.length) {
+            const { data: rows, error } = await supabaseClient.from('feedback_submissions').select('*')
+              .in('form_id', myForms.map(f => f.id)).order('stored_at', { ascending: false });
+            if (error) throw error;
+            allSubmissions = (rows || []).map(x => ({
+              id:x.id, formId:x.form_id, storedAt:x.stored_at, fuzzedTimestamp:x.fuzzed_timestamp,
+              powNonce:x.pow_nonce, ciphertext:x.ciphertext, iv:x.iv, wrappedAesKey:x.wrapped_aes_key
+            }));
+          }
+          const localSubs = readStore(STORAGE_KEYS.SUBMISSIONS, []);
+          const seen = new Set(allSubmissions.map(x => x.id));
+          for (const x of localSubs) {
+            if (myForms.some(f => f.id === x.formId) && !seen.has(x.id)) allSubmissions.push(x);
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('Could not load cloud inbox: ' + err.message, 'error');
+        }
         document.getElementById('formCountBadge').textContent = String(myForms.length);
 
         const formsListEl = document.getElementById('userFormsList');
@@ -1571,7 +1591,6 @@
           : `Filtering submissions for form ${selectedFilter}`;
 
         const myFormIds = new Set(myForms.map(f => f.id));
-        const allSubmissions = readStore(STORAGE_KEYS.SUBMISSIONS, []);
         const matchingSubs = allSubmissions.filter(s =>
           myFormIds.has(s.formId) && (selectedFilter === 'ALL' || s.formId === selectedFilter)
         );
