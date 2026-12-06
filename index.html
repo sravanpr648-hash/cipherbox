@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CipherPulse — End-to-End Encrypted Anonymous Feedback</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -504,6 +505,7 @@
                   <label for="signupUsername" class="block text-sm font-medium mb-1">Username / Handle</label>
                   <input type="text" id="signupUsername" required minlength="3" placeholder="e.g., prof_aria or student_lead" class="field-input w-full px-3.5 py-2.5 text-sm" />
                 </div>
+                <div><label for="signupEmail" class="block text-sm font-medium mb-1">Email Address</label><input type="email" id="signupEmail" required autocomplete="email" placeholder="you@example.com" class="field-input w-full px-3.5 py-2.5 text-sm" /></div>
                 <div>
                   <label for="signupPassword" class="block text-sm font-medium mb-1">Master Password (min 8 chars)</label>
                   <input type="password" id="signupPassword" required minlength="8" placeholder="Strong passphrase" class="field-input w-full px-3.5 py-2.5 text-sm" />
@@ -517,17 +519,24 @@
                 </button>
               </form>
 
+              <form id="otpForm" class="auth-panel hidden space-y-4">
+                <div><h3 class="text-lg font-bold">Verify Your Email</h3><p class="text-xs text-muted-custom mt-0.5">Enter the 6-digit code sent to your email, then re-enter your master password to finish securing your account.</p></div>
+                <div><label for="signupOtp" class="block text-sm font-medium mb-1">6-digit OTP</label><input type="text" id="signupOtp" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="field-input w-full px-3.5 py-2.5 text-sm font-mono" /></div>
+                <div><label for="otpMasterPassword" class="block text-sm font-medium mb-1">Master Password</label><input type="password" id="otpMasterPassword" required minlength="8" autocomplete="new-password" placeholder="Re-enter your master password" class="field-input w-full px-3.5 py-2.5 text-sm" /></div>
+                <button type="submit" id="otpVerifyBtn" class="btn-accent w-full py-2.5 px-4 text-sm">Verify OTP & Finish Account</button>
+                <button type="button" id="cancelOtpBtn" class="btn-ghost w-full py-2 text-xs">Cancel and return to sign up</button>
+              </form>
               <!-- 2. LOGIN -->
               <form id="loginForm" class="auth-panel hidden space-y-4">
                 <div>
                   <h3 class="text-lg font-bold">Login & Unlock Private Key</h3>
                   <p class="text-xs text-muted-custom mt-0.5">
-                    Verifies your auth hash and derives your PBKDF2 key locally to decrypt your RSA private key into active memory.
+                    Signs in with your verified email and master password, then decrypts your RSA private key locally.
                   </p>
                 </div>
                 <div>
-                  <label for="loginUsername" class="block text-sm font-medium mb-1">Username</label>
-                  <input type="text" id="loginUsername" required placeholder="Enter username" class="field-input w-full px-3.5 py-2.5 text-sm" />
+                  <label for="loginEmail" class="block text-sm font-medium mb-1">Email Address</label>
+                  <input type="email" id="loginEmail" required autocomplete="email" placeholder="you@example.com" class="field-input w-full px-3.5 py-2.5 text-sm" />
                 </div>
                 <div>
                   <label for="loginPassword" class="block text-sm font-medium mb-1">Master Password</label>
@@ -631,6 +640,9 @@
   <script>
     (() => {
       'use strict';
+
+      const supabaseClient=window.supabase.createClient('https://peyyhhaqgztivcfmxmzb.supabase.co','sb_publishable_GITHPXz_WU0ULM-tkO_tiQ_rh4ShFPx');
+      let pendingSignup=null;
 
       // Storage keys
       const STORAGE_KEYS = {
@@ -1090,7 +1102,8 @@
       }
 
       // Logout & wipe unlocked private key from memory
-      function logoutUser() {
+      async function logoutUser() {
+        try { await supabaseClient.auth.signOut(); } catch (err) { console.warn("Supabase sign-out:", err); }
         sessionState.username = null;
         sessionState.privateKeyCrypto = null;
         sessionState.publicKeyCrypto = null;
@@ -1104,146 +1117,133 @@
       }
 
       // Create Account handler
-      async function handleSignup(e) {
+      async function handleSignup(e){
         e.preventDefault();
-        const username = document.getElementById('signupUsername').value.trim().toLowerCase();
-        const password = document.getElementById('signupPassword').value;
-        const confirm = document.getElementById('signupPasswordConfirm').value;
+        const username=document.getElementById('signupUsername').value.trim().toLowerCase();
+        const email=document.getElementById('signupEmail').value.trim().toLowerCase();
+        const password=document.getElementById('signupPassword').value,confirm=document.getElementById('signupPasswordConfirm').value;
+        if(!/^[a-z0-9_.-]{3,32}$/.test(username)){showToast('Username must be 3–32 chars (letters, numbers, _, ., -).','error');return;}
+        if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){showToast('Enter a valid email address.','error');return;}
+        if(password.length<8){showToast('Master password must be at least 8 characters.','error');return;}
+        if(password!==confirm){showToast('Passwords do not match.','error');return;}
+        const btn=document.getElementById('signupSubmitBtn');btn.disabled=true;btn.textContent='Creating secure account...';
+        try{
+          const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username,display_name:username}}});
+          if(error)throw error;if(!data.user)throw new Error('Supabase did not return an account.');
+          pendingSignup={email,username};document.getElementById('signupForm').classList.add('hidden');
+          document.getElementById('otpForm').classList.remove('hidden');document.getElementById('signupOtp').focus();
+          showToast('Verification code sent. Check your email inbox and spam folder.','success');
+        }catch(err){console.error(err);showToast(/duplicate key|unique constraint/i.test(err.message||'')?'That username is already taken. Choose another.':(err.message||'Could not create account.'),'error');}
+        finally{btn.disabled=false;btn.textContent='Generate Keys & Create Account';}
+      }
 
-        if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
-          showToast('Username must be 3–32 chars (letters, numbers, _, ., -).', 'error');
-          return;
-        }
-        if (password.length < 8) {
-          showToast('Master password must be at least 8 characters.', 'error');
-          return;
-        }
-        if (password !== confirm) {
-          showToast('Passwords do not match.', 'error');
-          return;
-        }
-
-        const users = readStore(STORAGE_KEYS.USERS, {});
-        if (users[username]) {
-          showToast('That username already exists locally. Try logging in.', 'error');
-          return;
-        }
-
-        const btn = document.getElementById('signupSubmitBtn');
-        btn.disabled = true;
-        btn.textContent = 'Generating RSA-2048 & PBKDF2 Keys...';
-
-        try {
-          const rsa = await generateRsaKeyPair();
-          const recoveryKey = generateRecoveryKey();
-
-          // Password-derived encryption
-          const passSalt = bytesToBase64(randomBytes(16));
-          const passCreds = await deriveCredentialsFromSecret(password, passSalt);
-          const passEncryptedPriv = await encryptPrivateKeyJwk(rsa.privateKeyJwk, passCreds.aesWrappingKey);
-
-          // Recovery-key-derived encryption (allows Forgot Password recovery)
-          const recSalt = bytesToBase64(randomBytes(16));
-          const recCreds = await deriveCredentialsFromSecret(recoveryKey, recSalt);
-          const recEncryptedPriv = await encryptPrivateKeyJwk(rsa.privateKeyJwk, recCreds.aesWrappingKey);
-
-          users[username] = {
-            username,
-            createdAt: new Date().toISOString(),
-            publicKeyJwk: rsa.publicKeyJwk,
-            fingerprint: rsa.fingerprint,
-            passSalt,
-            authHash: passCreds.authHash,
-            encPrivKey: passEncryptedPriv.encPrivKey,
-            privIv: passEncryptedPriv.privIv,
-            recSalt,
-            recAuthHash: recCreds.authHash,
-            recEncPrivKey: recEncryptedPriv.encPrivKey,
-            recPrivIv: recEncryptedPriv.privIv,
-          };
-          writeStore(STORAGE_KEYS.USERS, users);
-
-          // Auto-create a starter form for the new user
-          const forms = readStore(STORAGE_KEYS.FORMS, []);
-          const starterForm = {
-            id: 'frm_' + Array.from(randomBytes(4)).map(b => b.toString(16).padStart(2, '0')).join(''),
-            owner: username,
-            title: `${username}'s Anonymous Feedback Box`,
-            description: 'Share honest, anonymous feedback encrypted end-to-end.',
-            createdAt: new Date().toISOString(),
-          };
-          forms.unshift(starterForm);
-          writeStore(STORAGE_KEYS.FORMS, forms);
-
-          // Activate unlocked session
-          sessionState.username = username;
-          sessionState.privateKeyCrypto = rsa.privateKeyCrypto;
-          sessionState.publicKeyCrypto = rsa.publicKeyCrypto;
-          sessionState.publicKeyJwk = rsa.publicKeyJwk;
-          sessionState.fingerprint = rsa.fingerprint;
-
-          // Display generated Recovery Key once
-          document.getElementById('recoveryKeyBanner').classList.remove('hidden');
-          document.getElementById('generatedRecoveryKeyBox').textContent = recoveryKey;
-
-          document.getElementById('signupForm').reset();
-          renderSessionHeader();
-          renderAccountSection();
-          populateTargetFormsDropdown();
-          showToast(`Account @${username} created! Save your Recovery Key.`, 'success');
-        } catch (err) {
-          console.error(err);
-          showToast('Failed to generate cryptographic keys.', 'error');
-        } finally {
-          btn.disabled = false;
-          btn.textContent = 'Generate Keys & Create Account';
-        }
+      async function handleVerifySignupOtp(e){
+        e.preventDefault();
+        if(!pendingSignup){showToast('Signup session expired. Please start again.','error');switchAuthSubtab('signup');return;}
+        const token=document.getElementById('signupOtp').value.trim(),password=document.getElementById('otpMasterPassword').value;
+        if(!/^\d{6}$/.test(token)){showToast('Enter the 6-digit code from your email.','error');return;}
+        if(password.length<8){showToast('Re-enter your signup master password.','error');return;}
+        const btn=document.getElementById('otpVerifyBtn');btn.disabled=true;btn.textContent='Verifying and generating keys...';
+        try{
+          const {data,error}=await supabaseClient.auth.verifyOtp({email:pendingSignup.email,token,type:'signup'});
+          if(error)throw error;if(!data.user)throw new Error('Email verification did not return a user session.');
+          const username=pendingSignup.username,rsa=await generateRsaKeyPair(),recoveryKey=generateRecoveryKey();
+          const passSalt=bytesToBase64(randomBytes(16)),passCreds=await deriveCredentialsFromSecret(password,passSalt);
+          const passEnc=await encryptPrivateKeyJwk(rsa.privateKeyJwk,passCreds.aesWrappingKey);
+          const recSalt=bytesToBase64(randomBytes(16)),recCreds=await deriveCredentialsFromSecret(recoveryKey,recSalt);
+          const recEnc=await encryptPrivateKeyJwk(rsa.privateKeyJwk,recCreds.aesWrappingKey);
+          const profile={id:data.user.id,username,display_name:username,pass_salt:passSalt,encrypted_private_key:passEnc.encPrivKey,
+            private_key_iv:passEnc.privIv,key_fingerprint:rsa.fingerprint,public_key:JSON.stringify(rsa.publicKeyJwk),
+            rec_salt:recSalt,rec_auth_hash:recCreds.authHash,rec_encrypted_private_key:recEnc.encPrivKey,rec_private_key_iv:recEnc.privIv};
+          const {error:saveError}=await supabaseClient.from('profiles').update(profile).eq('id',data.user.id);
+          if(saveError)throw new Error('Email verified, but saving encrypted keys failed: '+saveError.message);
+          const users=readStore(STORAGE_KEYS.USERS,{});users[username]={username,email:pendingSignup.email,publicKeyJwk:rsa.publicKeyJwk,
+            fingerprint:rsa.fingerprint,passSalt,authHash:passCreds.authHash,encPrivKey:passEnc.encPrivKey,privIv:passEnc.privIv,
+            recSalt,recAuthHash:recCreds.authHash,recEncPrivKey:recEnc.encPrivKey,recPrivIv:recEnc.privIv};writeStore(STORAGE_KEYS.USERS,users);
+          const forms=readStore(STORAGE_KEYS.FORMS,[]);forms.unshift({id:'frm_'+Array.from(randomBytes(4)).map(v=>v.toString(16).padStart(2,'0')).join(''),
+            owner:username,title:username+"'s Anonymous Feedback Box",description:'Share honest, anonymous feedback encrypted end-to-end.',createdAt:new Date().toISOString()});writeStore(STORAGE_KEYS.FORMS,forms);
+          sessionState.username=username;sessionState.privateKeyCrypto=rsa.privateKeyCrypto;sessionState.publicKeyCrypto=rsa.publicKeyCrypto;
+          sessionState.publicKeyJwk=rsa.publicKeyJwk;sessionState.fingerprint=rsa.fingerprint;
+          document.getElementById('recoveryKeyBanner').classList.remove('hidden');document.getElementById('generatedRecoveryKeyBox').textContent=recoveryKey;
+          document.getElementById('otpForm').reset();document.getElementById('otpForm').classList.add('hidden');pendingSignup=null;
+          renderSessionHeader();renderAccountSection();populateTargetFormsDropdown();showToast('Email verified! Account created. Save your Recovery Key now.','success');switchMainTab('account');
+        }catch(err){console.error(err);showToast(err.message||'OTP verification or account setup failed.','error');}
+        finally{btn.disabled=false;btn.textContent='Verify OTP & Finish Account';}
       }
 
       // Login handler
-      async function handleLogin(e) {
+      async function handleLogin(e){
         e.preventDefault();
-        const username = document.getElementById('loginUsername').value.trim().toLowerCase();
-        const password = document.getElementById('loginPassword').value;
+        const email=document.getElementById('loginEmail').value.trim().toLowerCase();
+        const password=document.getElementById('loginPassword').value;
+        const btn=document.getElementById('loginSubmitBtn');
+        btn.disabled=true;btn.textContent='Signing in and checking secure profile...';
+        try{
+          const {data:authData,error:authError}=await supabaseClient.auth.signInWithPassword({email,password});
+          if(authError)throw authError;
+          const {data:p,error:pe}=await supabaseClient.from('profiles')
+            .select('id,username,pass_salt,encrypted_private_key,private_key_iv,key_fingerprint,public_key,rec_salt,rec_auth_hash,rec_encrypted_private_key,rec_private_key_iv')
+            .eq('id',authData.user.id).single();
+          if(pe)throw new Error('Signed in, but profile could not be loaded: '+pe.message);
+          if(!p||!p.username)throw new Error('Your username profile is missing. Please contact support; do not delete your account.');
 
-        const users = readStore(STORAGE_KEYS.USERS, {});
-        const user = users[username];
-        if (!user) {
-          showToast('Account not found in local storage.', 'error');
-          return;
-        }
-
-        const btn = document.getElementById('loginSubmitBtn');
-        btn.disabled = true;
-        btn.textContent = 'Deriving Key & Unlocking...';
-
-        try {
-          const derived = await deriveCredentialsFromSecret(password, user.passSalt);
-          if (derived.authHash !== user.authHash) {
-            showToast('Invalid master password.', 'error');
-            return;
+          let profile=p;
+          let recoveryKey=null;
+          if(!profile.pass_salt||!profile.encrypted_private_key||!profile.private_key_iv||!profile.public_key){
+            btn.textContent='Repairing secure account keys...';
+            const rsa=await generateRsaKeyPair();
+            recoveryKey=generateRecoveryKey();
+            const passSalt=bytesToBase64(randomBytes(16));
+            const passCreds=await deriveCredentialsFromSecret(password,passSalt);
+            const passEnc=await encryptPrivateKeyJwk(rsa.privateKeyJwk,passCreds.aesWrappingKey);
+            const recSalt=bytesToBase64(randomBytes(16));
+            const recCreds=await deriveCredentialsFromSecret(recoveryKey,recSalt);
+            const recEnc=await encryptPrivateKeyJwk(rsa.privateKeyJwk,recCreds.aesWrappingKey);
+            profile={
+              id:authData.user.id,username:profile.username,display_name:profile.username,
+              pass_salt:passSalt,encrypted_private_key:passEnc.encPrivKey,private_key_iv:passEnc.privIv,
+              key_fingerprint:rsa.fingerprint,public_key:JSON.stringify(rsa.publicKeyJwk),
+              rec_salt:recSalt,rec_auth_hash:recCreds.authHash,
+              rec_encrypted_private_key:recEnc.encPrivKey,rec_private_key_iv:recEnc.privIv
+            };
+            const {error:saveError}=await supabaseClient.from('profiles').update(profile).eq('id',authData.user.id);
+            if(saveError)throw new Error('Account signed in, but secure-key repair failed: '+saveError.message);
           }
 
-          const unlocked = await decryptPrivateKeyJwk(user.encPrivKey, user.privIv, derived.aesWrappingKey);
-          const pubCrypto = await importPublicKeyFromJwk(user.publicKeyJwk);
-
-          sessionState.username = user.username;
-          sessionState.privateKeyCrypto = unlocked.privateKeyCrypto;
-          sessionState.publicKeyCrypto = pubCrypto;
-          sessionState.publicKeyJwk = user.publicKeyJwk;
-          sessionState.fingerprint = user.fingerprint || await computeKeyFingerprint(user.publicKeyJwk);
-
+          const derived=await deriveCredentialsFromSecret(password,profile.pass_salt);
+          const unlocked=await decryptPrivateKeyJwk(profile.encrypted_private_key,profile.private_key_iv,derived.aesWrappingKey);
+          const publicKeyJwk=typeof profile.public_key==='string'?JSON.parse(profile.public_key):profile.public_key;
+          const pubCrypto=await importPublicKeyFromJwk(publicKeyJwk);
+          const user={
+            username:profile.username,email,publicKeyJwk,
+            fingerprint:profile.key_fingerprint||await computeKeyFingerprint(publicKeyJwk),
+            passSalt:profile.pass_salt,authHash:derived.authHash,
+            encPrivKey:profile.encrypted_private_key,privIv:profile.private_key_iv,
+            recSalt:profile.rec_salt,recAuthHash:profile.rec_auth_hash,
+            recEncPrivKey:profile.rec_encrypted_private_key,recPrivIv:profile.rec_private_key_iv
+          };
+          const users=readStore(STORAGE_KEYS.USERS,{});
+          users[user.username]=user;writeStore(STORAGE_KEYS.USERS,users);
+          sessionState.username=user.username;
+          sessionState.privateKeyCrypto=unlocked.privateKeyCrypto;
+          sessionState.publicKeyCrypto=pubCrypto;
+          sessionState.publicKeyJwk=publicKeyJwk;
+          sessionState.fingerprint=user.fingerprint;
           document.getElementById('loginForm').reset();
-          renderSessionHeader();
-          renderAccountSection();
-          showToast(`Welcome back, @${username}! Private key unlocked.`, 'success');
-          switchMainTab('inbox');
-        } catch (err) {
+          if(recoveryKey){
+            document.getElementById('recoveryKeyBanner').classList.remove('hidden');
+            document.getElementById('generatedRecoveryKeyBox').textContent=recoveryKey;
+            showToast('Secure account setup completed. Save your Recovery Key now!','success');
+          }else{
+            showToast('Welcome back, @'+user.username+'! Private key unlocked.','success');
+          }
+          renderSessionHeader();renderAccountSection();switchMainTab('inbox');
+        }catch(err){
           console.error(err);
-          showToast('Could not unlock private key. Check password.', 'error');
-        } finally {
-          btn.disabled = false;
-          btn.textContent = 'Unlock & Login';
+          showToast(err.message||'Login failed. Check email, password, and verification status.','error');
+          try{await supabaseClient.auth.signOut();}catch(_){}
+        }finally{
+          btn.disabled=false;btn.textContent='Unlock & Login';
         }
       }
 
@@ -1730,6 +1730,8 @@
 
         // Auth forms
         document.getElementById('signupForm').addEventListener('submit', handleSignup);
+        document.getElementById('otpForm').addEventListener('submit', handleVerifySignupOtp);
+        document.getElementById('cancelOtpBtn').addEventListener('click',()=>{pendingSignup=null;document.getElementById('otpForm').reset();document.getElementById('otpForm').classList.add('hidden');document.getElementById('signupForm').classList.remove('hidden');});
         document.getElementById('loginForm').addEventListener('submit', handleLogin);
         document.getElementById('forgotForm').addEventListener('submit', handleForgotPassword);
         document.getElementById('logoutBtn').addEventListener('click', logoutUser);
