@@ -1173,28 +1173,78 @@
 
       // Login handler
       async function handleLogin(e){
-        e.preventDefault();const email=document.getElementById('loginEmail').value.trim().toLowerCase();
-        const password=document.getElementById('loginPassword').value,btn=document.getElementById('loginSubmitBtn');
-        btn.disabled=true;btn.textContent='Signing in and unlocking...';
+        e.preventDefault();
+        const email=document.getElementById('loginEmail').value.trim().toLowerCase();
+        const password=document.getElementById('loginPassword').value;
+        const btn=document.getElementById('loginSubmitBtn');
+        btn.disabled=true;btn.textContent='Signing in and checking secure profile...';
         try{
-          const {data:authData,error:authError}=await supabaseClient.auth.signInWithPassword({email,password});if(authError)throw authError;
-          const {data:p,error:pe}=await supabaseClient.from('profiles').select('id,username,pass_salt,encrypted_private_key,private_key_iv,key_fingerprint,public_key,rec_salt,rec_auth_hash,rec_encrypted_private_key,rec_private_key_iv').eq('id',authData.user.id).single();
+          const {data:authData,error:authError}=await supabaseClient.auth.signInWithPassword({email,password});
+          if(authError)throw authError;
+          const {data:p,error:pe}=await supabaseClient.from('profiles')
+            .select('id,username,pass_salt,encrypted_private_key,private_key_iv,key_fingerprint,public_key,rec_salt,rec_auth_hash,rec_encrypted_private_key,rec_private_key_iv')
+            .eq('id',authData.user.id).single();
           if(pe)throw new Error('Signed in, but profile could not be loaded: '+pe.message);
-          if(!p||!p.username||!p.pass_salt||!p.encrypted_private_key||!p.private_key_iv||!p.public_key)throw new Error('Encrypted key profile is incomplete. Do not delete your account; contact support.');
-          const derived=await deriveCredentialsFromSecret(password,p.pass_salt);
-          const unlocked=await decryptPrivateKeyJwk(p.encrypted_private_key,p.private_key_iv,derived.aesWrappingKey);
-          const publicKeyJwk=typeof p.public_key==='string'?JSON.parse(p.public_key):p.public_key;
+          if(!p||!p.username)throw new Error('Your username profile is missing. Please contact support; do not delete your account.');
+
+          let profile=p;
+          let recoveryKey=null;
+          if(!profile.pass_salt||!profile.encrypted_private_key||!profile.private_key_iv||!profile.public_key){
+            btn.textContent='Repairing secure account keys...';
+            const rsa=await generateRsaKeyPair();
+            recoveryKey=generateRecoveryKey();
+            const passSalt=bytesToBase64(randomBytes(16));
+            const passCreds=await deriveCredentialsFromSecret(password,passSalt);
+            const passEnc=await encryptPrivateKeyJwk(rsa.privateKeyJwk,passCreds.aesWrappingKey);
+            const recSalt=bytesToBase64(randomBytes(16));
+            const recCreds=await deriveCredentialsFromSecret(recoveryKey,recSalt);
+            const recEnc=await encryptPrivateKeyJwk(rsa.privateKeyJwk,recCreds.aesWrappingKey);
+            profile={
+              id:authData.user.id,username:profile.username,display_name:profile.username,
+              pass_salt:passSalt,encrypted_private_key:passEnc.encPrivKey,private_key_iv:passEnc.privIv,
+              key_fingerprint:rsa.fingerprint,public_key:JSON.stringify(rsa.publicKeyJwk),
+              rec_salt:recSalt,rec_auth_hash:recCreds.authHash,
+              rec_encrypted_private_key:recEnc.encPrivKey,rec_private_key_iv:recEnc.privIv
+            };
+            const {error:saveError}=await supabaseClient.from('profiles').update(profile).eq('id',authData.user.id);
+            if(saveError)throw new Error('Account signed in, but secure-key repair failed: '+saveError.message);
+          }
+
+          const derived=await deriveCredentialsFromSecret(password,profile.pass_salt);
+          const unlocked=await decryptPrivateKeyJwk(profile.encrypted_private_key,profile.private_key_iv,derived.aesWrappingKey);
+          const publicKeyJwk=typeof profile.public_key==='string'?JSON.parse(profile.public_key):profile.public_key;
           const pubCrypto=await importPublicKeyFromJwk(publicKeyJwk);
-          const user={username:p.username,email,publicKeyJwk,fingerprint:p.key_fingerprint||await computeKeyFingerprint(publicKeyJwk),
-            passSalt:p.pass_salt,authHash:derived.authHash,encPrivKey:p.encrypted_private_key,privIv:p.private_key_iv,
-            recSalt:p.rec_salt,recAuthHash:p.rec_auth_hash,recEncPrivKey:p.rec_encrypted_private_key,recPrivIv:p.rec_private_key_iv};
-          const users=readStore(STORAGE_KEYS.USERS,{});users[user.username]=user;writeStore(STORAGE_KEYS.USERS,users);
-          sessionState.username=user.username;sessionState.privateKeyCrypto=unlocked.privateKeyCrypto;sessionState.publicKeyCrypto=pubCrypto;
-          sessionState.publicKeyJwk=publicKeyJwk;sessionState.fingerprint=user.fingerprint;
-          document.getElementById('loginForm').reset();renderSessionHeader();renderAccountSection();
-          showToast('Welcome back, @'+user.username+'! Private key unlocked.','success');switchMainTab('inbox');
-        }catch(err){console.error(err);showToast(err.message||'Login failed. Check email, password, and verification status.','error');try{await supabaseClient.auth.signOut();}catch(_){}}
-        finally{btn.disabled=false;btn.textContent='Unlock & Login';}
+          const user={
+            username:profile.username,email,publicKeyJwk,
+            fingerprint:profile.key_fingerprint||await computeKeyFingerprint(publicKeyJwk),
+            passSalt:profile.pass_salt,authHash:derived.authHash,
+            encPrivKey:profile.encrypted_private_key,privIv:profile.private_key_iv,
+            recSalt:profile.rec_salt,recAuthHash:profile.rec_auth_hash,
+            recEncPrivKey:profile.rec_encrypted_private_key,recPrivIv:profile.rec_private_key_iv
+          };
+          const users=readStore(STORAGE_KEYS.USERS,{});
+          users[user.username]=user;writeStore(STORAGE_KEYS.USERS,users);
+          sessionState.username=user.username;
+          sessionState.privateKeyCrypto=unlocked.privateKeyCrypto;
+          sessionState.publicKeyCrypto=pubCrypto;
+          sessionState.publicKeyJwk=publicKeyJwk;
+          sessionState.fingerprint=user.fingerprint;
+          document.getElementById('loginForm').reset();
+          if(recoveryKey){
+            document.getElementById('recoveryKeyBanner').classList.remove('hidden');
+            document.getElementById('generatedRecoveryKeyBox').textContent=recoveryKey;
+            showToast('Secure account setup completed. Save your Recovery Key now!','success');
+          }else{
+            showToast('Welcome back, @'+user.username+'! Private key unlocked.','success');
+          }
+          renderSessionHeader();renderAccountSection();switchMainTab('inbox');
+        }catch(err){
+          console.error(err);
+          showToast(err.message||'Login failed. Check email, password, and verification status.','error');
+          try{await supabaseClient.auth.signOut();}catch(_){}
+        }finally{
+          btn.disabled=false;btn.textContent='Unlock & Login';
+        }
       }
 
       // Forgot Password (Recovery Key) handler
